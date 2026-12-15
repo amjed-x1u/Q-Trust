@@ -1,0 +1,10 @@
+# Runtime (Flask API, Streamlit platform, QR integrity layer). scikit-learn is NOT needed to run the app.
+flask>=3.0
+waitress>=3.0
+streamlit>=1.57
+pandas>=2.0
+pytest>=8.0
+# QR layer: generation (qrcode + Pillow), decoding (zxing-cpp, no native zbar DLL), Ed25519 (cryptography)
+qrcode[pil]>=7.4
+zxing-cpp>=2.2
+cryptography>=43

@@ -1,0 +1,17 @@
+{
+  "policy_version": "1.0.0",
+  "model_version": "1.0.0",
+  "model_name": "Student DZ",
+  "t_review": 0.0037349828745963385,
+  "t_review_source": "Validation split (steps 431-495): lowest false-positive threshold with recall >= 0.90, chosen before test evaluation (training/train_student_dz.py, RECALL_TARGET = 0.90)",
+  "t_block": null,
+  "block_enabled": false,
+  "block_status": "DISABLED. No blocking threshold has been validated. The validation data shows that higher thresholds reduce false positives only by losing recall, and no cost model has been agreed with a bank or payment operator. A BLOCK decision must never be described as confirmed fraud.",
+  "cost_model_required_before_enabling_block": [
+    "Cost of a false approval (fraud loss per missed case)",
+    "Cost of a false alert (analyst time per REVIEW)",
+    "Cost of wrongly blocking a legitimate customer (friction, churn, complaints)",
+    "Agreed minimum precision and recall on a validation window, and an independent holdout"
+  ],
+  "candidate_block_analysis": "See reports/evaluation_report.json (key candidate_block_thresholds). Those candidates are shown for transparency only and are not enabled."
+}

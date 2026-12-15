@@ -1,0 +1,20 @@
+# Q-TRUST theme: deep navy glass dashboard, blue-violet primary, warm orange glow for highlights.
+[server]
+headless = true
+runOnSave = true
+maxUploadSize = 3
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "dark"
+primaryColor = "#4F7CFF"
+backgroundColor = "#070B14"
+secondaryBackgroundColor = "#111A2E"
+textColor = "#E8EEF9"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"
+showErrorDetails = false

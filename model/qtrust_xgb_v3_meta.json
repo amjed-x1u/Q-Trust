@@ -1,0 +1,147 @@
+{
+  "model": "Q-TRUST XGBoost v3",
+  "xgboost_version": "3.4.1",
+  "features": [
+    "log_amount",
+    "log_oldbalanceDest",
+    "dest_balance_zero",
+    "amount_is_round_1000",
+    "amount_under_baridpay_min",
+    "amount_over_baridpay_max",
+    "dest_is_merchant",
+    "type_CASH_IN",
+    "type_CASH_OUT",
+    "type_DEBIT",
+    "type_PAYMENT",
+    "type_TRANSFER",
+    "is_transfer_or_cashout",
+    "hour",
+    "is_night",
+    "dest_prev_count",
+    "dest_prev_amount_sum_log",
+    "amount_to_dest_prev_mean",
+    "dest_steps_since_last",
+    "dest_is_new",
+    "dest_count_last_24h",
+    "amount_to_type_median"
+  ],
+  "best_iteration": 262,
+  "policy": {
+    "T_verify": 0.03791359066963196,
+    "T_review": 0.22749488055706024,
+    "rule": "score >= T_review -> REVIEW; score >= T_verify -> VERIFY; else APPROVE",
+    "source": "thresholds chosen on validation (recall 80% and 60%); test used once"
+  },
+  "test_three_level": [
+    {
+      "decision": "APPROVE",
+      "transactions": 595725,
+      "frauds": 677,
+      "share_tx_%": 98.223,
+      "share_frauds_%": 18.0,
+      "precision_%": 0.1
+    },
+    {
+      "decision": "REVIEW",
+      "transactions": 5203,
+      "frauds": 2348,
+      "share_tx_%": 0.858,
+      "share_frauds_%": 62.6,
+      "precision_%": 45.1
+    },
+    {
+      "decision": "VERIFY",
+      "transactions": 5572,
+      "frauds": 727,
+      "share_tx_%": 0.919,
+      "share_frauds_%": 19.4,
+      "precision_%": 13.0
+    }
+  ],
+  "split": {
+    "train": [
+      1,
+      323
+    ],
+    "validation": [
+      324,
+      399
+    ],
+    "test": [
+      400,
+      743
+    ]
+  },
+  "params": {
+    "scale_pos_weight": 5,
+    "max_depth": 6,
+    "min_child_weight": 50,
+    "best_iteration": 370,
+    "val_AP": 0.552
+  },
+  "type_median_amount_train": {
+    "CASH_IN": 9015.34103434215,
+    "CASH_OUT": 9357.266152497918,
+    "DEBIT": 197.4250077858772,
+    "PAYMENT": 570.4398984866572,
+    "TRANSFER": 29517.860909767387
+  },
+  "dzd_scaling_factor": 0.06332247363567804,
+  "shap_global_importance": {
+    "is_transfer_or_cashout": 1.8290400505065918,
+    "hour": 0.4590100049972534,
+    "log_oldbalanceDest": 0.4423399865627289,
+    "type_CASH_OUT": 0.2963300049304962,
+    "dest_is_merchant": 0.2682900130748749,
+    "amount_to_type_median": 0.2518700063228607,
+    "log_amount": 0.21040000021457672,
+    "dest_balance_zero": 0.17835000157356262,
+    "type_TRANSFER": 0.168830007314682,
+    "dest_prev_count": 0.15041999518871307,
+    "type_CASH_IN": 0.11005999892950058,
+    "dest_steps_since_last": 0.08219999819993973,
+    "dest_count_last_24h": 0.06481999903917313,
+    "amount_to_dest_prev_mean": 0.03178999945521355,
+    "is_night": 0.02985999919474125,
+    "type_PAYMENT": 0.02694999985396862,
+    "dest_prev_amount_sum_log": 0.023439999669790268,
+    "dest_is_new": 0.005849999841302633,
+    "amount_under_baridpay_min": 0.003530000103637576,
+    "amount_over_baridpay_max": 0.0020800000056624413,
+    "amount_is_round_1000": 0.0,
+    "type_DEBIT": 0.0
+  },
+  "data_status": "PaySim synthetic data localized to DZD; not real Algerian transactions",
+  "dropped_features": {
+    "calendar": [
+      "day_index",
+      "day_of_week",
+      "is_dz_weekend"
+    ],
+    "sender_balance": [
+      "log_oldbalanceOrg",
+      "amount_to_orig_balance",
+      "amount_exceeds_balance",
+      "orig_balance_zero",
+      "is_full_drain"
+    ]
+  },
+  "comparison_v2_v3": [
+    {
+      "model": "v2 (25 features)",
+      "val_AP": 0.552088411022051,
+      "test_AP": 0.5460866065011276,
+      "test_ROC_AUC": 0.9745904073398561,
+      "T_verify": 0.029647648334503174,
+      "T_review": 0.1838615983724594
+    },
+    {
+      "model": "v3 (22, no calendar)",
+      "val_AP": 0.5267518557070854,
+      "test_AP": 0.5851524631475681,
+      "test_ROC_AUC": 0.9765831418453872,
+      "T_verify": 0.03791359066963196,
+      "T_review": 0.22749488055706024
+    }
+  ]
+}

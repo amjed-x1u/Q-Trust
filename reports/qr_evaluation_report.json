@@ -1,0 +1,124 @@
+{
+  "evaluation": "QR integrity layer (synthetic, generated test QR codes)",
+  "seed": 20261214,
+  "disclaimer": "Synthetic evaluation of the prototype's own QR format on fictional merchants. Not a measure of real-world performance, real Algerian payments, or real attacks. Kept separate from the AI model's metrics.",
+  "generation": {
+    "requested": 200,
+    "generated": 200,
+    "failures": 0
+  },
+  "decode": {
+    "valid_images": 200,
+    "decoded_exact": 200,
+    "decode_success_rate_pct": 100.0,
+    "png_bytes_median": 6230
+  },
+  "signature_and_integrity_on_valid": {
+    "valid_cases": 200,
+    "verified": 200,
+    "verification_rate_pct": 100.0,
+    "false_rejection_rate_pct": 0.0,
+    "false_rejections": []
+  },
+  "tampering_detection": {
+    "per_scenario": {
+      "recipient_substitution": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "CRITICAL": 25
+        },
+        "expected_level": "CRITICAL"
+      },
+      "amount_manipulation": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "CRITICAL": 25
+        },
+        "expected_level": "CRITICAL"
+      },
+      "merchant_id_manipulation": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "CRITICAL": 25
+        },
+        "expected_level": "CRITICAL"
+      },
+      "expired": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "EXPIRED": 25
+        },
+        "expected_level": "EXPIRED"
+      },
+      "invalid_signature": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "CRITICAL": 25
+        },
+        "expected_level": "CRITICAL"
+      },
+      "unknown_merchant": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "CRITICAL": 25
+        },
+        "expected_level": "CRITICAL"
+      },
+      "inactive_merchant": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "CRITICAL": 25
+        },
+        "expected_level": "CRITICAL"
+      },
+      "revoked_key": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "CRITICAL": 25
+        },
+        "expected_level": "CRITICAL"
+      },
+      "malformed": {
+        "cases": 25,
+        "detected_as_expected": 25,
+        "detection_rate_pct": 100.0,
+        "integrity_levels": {
+          "UNVERIFIED": 25
+        },
+        "expected_level": "UNVERIFIED"
+      }
+    },
+    "overall_detected": 225,
+    "overall_cases": 225,
+    "overall_detection_rate_pct": 100.0
+  },
+  "invalid_payload_rejection": {
+    "cases": 200,
+    "rejected": 200,
+    "rejection_rate_pct": 100.0,
+    "method": "half random text with the QTRUST1 prefix, half single-character corruptions of a genuine payload"
+  },
+  "latency_ms": {
+    "verify_integrity_median": 0.549,
+    "verify_integrity_p95": 0.818,
+    "unified_pipeline_median": 0.658,
+    "unified_pipeline_p95": 1.366,
+    "note": "Measured on the development machine with the AI model loaded. Includes the AI scoring step for the unified pipeline. Machine-dependent; not a benchmark."
+  }
+}

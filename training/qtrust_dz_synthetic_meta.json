@@ -1,0 +1,51 @@
+{
+  "dataset": "Q-TRUST DZ synthetic (PaySim structure)",
+  "status": "SYNTHETIC - not real, not Algerian transaction data",
+  "rows": 1000000,
+  "frauds": 1995,
+  "fraud_rate_observed": 0.00199,
+  "type_counts": {
+    "PAYMENT": 449460,
+    "CASH_OUT": 150156,
+    "TRANSFER": 200966,
+    "CASH_IN": 119789,
+    "DEBIT": 79629
+  },
+  "fraud_by_type": {
+    "TRANSFER": 1214,
+    "PAYMENT": 573,
+    "CASH_OUT": 208
+  },
+  "fraud_scenarios": {
+    "social_engineering": 479,
+    "mule_cash_out": 208,
+    "account_takeover": 735,
+    "qr_swap": 573
+  },
+  "fraud_full_drain_share": 0.0456,
+  "payment_mean_dzd": 824.77,
+  "seed": 2026,
+  "calibration": {
+    "qr_payment_mean_dzd": 826.8398268398269,
+    "qr_min_dzd": 100.0,
+    "qr_daily_max_dzd": 500000.0,
+    "p2p_transfer_mean_dzd": 8000.0,
+    "cash_out_mean_dzd": 12000.0,
+    "cash_in_mean_dzd": 20000.0,
+    "bill_debit_mean_dzd": 3500.0,
+    "account_balance_median_dzd": 45000.0,
+    "type_mix": {
+      "PAYMENT": 0.45,
+      "TRANSFER": 0.2,
+      "CASH_OUT": 0.15,
+      "CASH_IN": 0.12,
+      "DEBIT": 0.08
+    }
+  },
+  "fraud_scenario_weights": {
+    "account_takeover": 0.35,
+    "qr_swap": 0.3,
+    "social_engineering": 0.25,
+    "mule_cash_out": 0.1
+  }
+}

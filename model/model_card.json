@@ -1,0 +1,258 @@
+{
+  "project": "Q-Trust",
+  "model_name": "Student DZ",
+  "model_type": "DecisionTreeRegressor",
+  "version": "1.0.0",
+  "created_utc": "2026-12-14T11:33:15Z",
+  "data": {
+    "file": "qtrust_dz_synthetic.csv",
+    "sha256": "2176f3c3a168ce36e4a023146d6f2ceea7c5041c85407ae070fba7933db5e5fe",
+    "status": "SYNTHETIC (PaySim structure, DZD amounts calibrated on public Algerian aggregates)",
+    "splits": {
+      "train": {
+        "steps": [
+          1,
+          350
+        ],
+        "rows": 467849,
+        "frauds": 960
+      },
+      "distill": {
+        "steps": [
+          351,
+          430
+        ],
+        "rows": 111616,
+        "frauds": 216
+      },
+      "validation": {
+        "steps": [
+          431,
+          495
+        ],
+        "rows": 83535,
+        "frauds": 154
+      },
+      "test": {
+        "steps": [
+          496,
+          744
+        ],
+        "rows": 337000,
+        "frauds": 665
+      }
+    }
+  },
+  "currency": "DZD",
+  "threshold": 0.0037349828745963385,
+  "threshold_policy": "lowest-FP threshold with validation recall >= 0.9, set between two distinct scores",
+  "feature_columns": [
+    "amount",
+    "type",
+    "oldbalanceOrg",
+    "oldbalanceDest"
+  ],
+  "feature_names_internal": [
+    "log_amount",
+    "log_oldbalanceOrg",
+    "log_oldbalanceDest",
+    "log_amount_to_orig_balance_safe",
+    "signed_log_balance_difference",
+    "amount_exceeds_orig_balance",
+    "orig_balance_zero",
+    "type_CASH_IN",
+    "type_CASH_OUT",
+    "type_DEBIT",
+    "type_PAYMENT",
+    "type_TRANSFER"
+  ],
+  "categories": [
+    "CASH_IN",
+    "CASH_OUT",
+    "DEBIT",
+    "PAYMENT",
+    "TRANSFER"
+  ],
+  "excluded_columns": [
+    "newbalanceOrig",
+    "newbalanceDest",
+    "isFlaggedFraud",
+    "nameOrig",
+    "nameDest",
+    "step"
+  ],
+  "student_params": {
+    "ccp_alpha": 0.0,
+    "criterion": "squared_error",
+    "max_depth": 14,
+    "max_features": null,
+    "max_leaf_nodes": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 20,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "monotonic_cst": null,
+    "random_state": 2026,
+    "splitter": "best"
+  },
+  "teacher_params": {
+    "max_iter": 300,
+    "learning_rate": 0.08,
+    "max_leaf_nodes": 31,
+    "l2_regularization": 1.0,
+    "random_state": 2026
+  },
+  "tree": {
+    "depth": 14,
+    "leaves": 1070,
+    "nodes": 2139
+  },
+  "feature_importances": {
+    "log_oldbalanceDest": 0.5421052827086694,
+    "type_TRANSFER": 0.19366987277547648,
+    "type_CASH_IN": 0.16670918223472214,
+    "log_amount": 0.0638564785290857,
+    "type_CASH_OUT": 0.014027773434845044,
+    "type_PAYMENT": 0.006259923255640527,
+    "log_amount_to_orig_balance_safe": 0.0062225996496548105,
+    "log_oldbalanceOrg": 0.003963977908029519,
+    "signed_log_balance_difference": 0.002533368435375222,
+    "type_DEBIT": 0.0006515410685011496,
+    "amount_exceeds_orig_balance": 0.0,
+    "orig_balance_zero": 0.0
+  },
+  "results": {
+    "student_dz": {
+      "validation": {
+        "AP": 0.8003115242675166,
+        "ROC_AUC": 0.9923335021199043,
+        "Brier": 0.000593482127500529,
+        "precision": 0.05670926517571885,
+        "recall": 0.922077922077922,
+        "TP": 142,
+        "FP": 2362,
+        "TN": 81019,
+        "FN": 12,
+        "threshold": 0.0037349828745963385
+      },
+      "test": {
+        "AP": 0.7653908004467871,
+        "ROC_AUC": 0.988608944872476,
+        "Brier": 0.0007038647776256195,
+        "precision": 0.062144597887896016,
+        "recall": 0.9203007518796993,
+        "TP": 612,
+        "FP": 9236,
+        "TN": 327099,
+        "FN": 53,
+        "threshold": 0.0037349828745963385
+      },
+      "test_recall_by_scenario": {
+        "account_takeover": {
+          "frauds": 249,
+          "detected": 249
+        },
+        "mule_cash_out": {
+          "frauds": 70,
+          "detected": 65
+        },
+        "qr_swap": {
+          "frauds": 195,
+          "detected": 147
+        },
+        "social_engineering": {
+          "frauds": 151,
+          "detected": 151
+        }
+      },
+      "test_alert_rate_by_type": {
+        "CASH_IN": 0.0,
+        "CASH_OUT": 0.01701,
+        "DEBIT": 0.00071,
+        "PAYMENT": 0.05205,
+        "TRANSFER": 0.01618
+      }
+    },
+    "teacher_dz": {
+      "validation": {
+        "AP": 0.8083235487513181,
+        "ROC_AUC": 0.992307763595587,
+        "Brier": 0.0005629437218522973,
+        "precision": 0.06870983687592684,
+        "recall": 0.9025974025974026,
+        "TP": 139,
+        "FP": 1884,
+        "TN": 81497,
+        "FN": 15,
+        "threshold": 0.0039396164536027335
+      },
+      "test": {
+        "AP": 0.7690211610946464,
+        "ROC_AUC": 0.98873575631886,
+        "Brier": 0.0007057955176690146,
+        "precision": 0.07727096524098721,
+        "recall": 0.8992481203007519,
+        "TP": 598,
+        "FP": 7141,
+        "TN": 329194,
+        "FN": 67,
+        "threshold": 0.0039396164536027335
+      }
+    },
+    "baseline_rule_transfer_cashout_no_overdraft": {
+      "test": {
+        "AP": 0.0033820821506948383,
+        "ROC_AUC": 0.6779333865458835,
+        "Brier": 0.35078635014836795,
+        "precision": 0.003966579458182125,
+        "recall": 0.706766917293233,
+        "TP": 470,
+        "FP": 118020,
+        "TN": 218315,
+        "FN": 195,
+        "threshold": 0.5
+      }
+    },
+    "student_c_paysim": {
+      "test": {
+        "AP": 0.3746831659374035,
+        "ROC_AUC": 0.7504574174222779,
+        "Brier": 0.0016626522738252397,
+        "precision": 0.09976931949250288,
+        "recall": 0.5203007518796993,
+        "TP": 346,
+        "FP": 3122,
+        "TN": 333213,
+        "FN": 319,
+        "threshold": 0.0023928333939674225
+      }
+    },
+    "student_dc_paysim": {
+      "test": {
+        "AP": 0.009164196473600552,
+        "ROC_AUC": 0.7380829778223041,
+        "Brier": 0.03353381683374608,
+        "precision": 0.002556610664718773,
+        "recall": 0.042105263157894736,
+        "TP": 28,
+        "FP": 10924,
+        "TN": 325411,
+        "FN": 637,
+        "threshold": 0.4996053520117664
+      }
+    }
+  },
+  "environment": {
+    "python": "3.13.18",
+    "sklearn": "1.6.1",
+    "numpy": "2.5.5"
+  },
+  "decision_policy": "risk_score < threshold -> APPROVE; risk_score >= threshold -> REVIEW (verification recommended, NOT proven fraud)",
+  "limitations": [
+    "Trained and evaluated on synthetic data only; no real Algerian or QR transaction was used.",
+    "Fraud scenarios and fraud rate (0.2%) are assumptions written into the generator; the model learns these rules.",
+    "Only QR payment mean (~827 DA), the 100 DA minimum and the 500,000 DA daily ceiling come from public sources.",
+    "High test scores do not prove real-world fraud detection ability.",
+    "Must be re-validated on real, anonymised institutional data before any operational use."
+  ]
+}
