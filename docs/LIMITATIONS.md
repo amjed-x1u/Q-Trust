@@ -19,8 +19,11 @@ regulatory compliance, or as validated fraud prevention.
   [CRYPTOGRAPHY.md](CRYPTOGRAPHY.md)). Anyone with that folder can issue accepted QR codes.
 * **The signature proves registry membership, not merchant identity.** A real deployment would need a trusted
   registry and a verified onboarding process.
-* **No replay protection.** A valid QR can be scanned more than once within its validity window. Payments are
-  not executed here, so this is recorded as a gap, not mitigated.
+* **Replay protection is partial.** A payment reference is single-use per merchant, and a repeat is refused with
+  code REPLAY. This applies only when the caller supplies a payment reference and a reference store: the Customer
+  page does this, and the API does it only with `consume_ref=true`. A QR checked without a reference, or a
+  reference that is never consumed, can still be scanned again. The store is a local SQLite file, so it does not
+  synchronise across servers. Payments are not executed here.
 * **Limited tamper analysis.** The integrity checks detect the listed modifications. They do not evaluate
   other attack paths such as a fake merchant with a fake website, a physical sticker swap, or a compromised
   merchant device.
@@ -33,8 +36,10 @@ regulatory compliance, or as validated fraud prevention.
 
 ## Model and data
 
-* The AI model's inputs are the transaction type, amount and two balances. It has no merchant, device or history
-  features, and this release does not add any.
+* The default engine (v3, XGBoost) uses 22 features known before the payment: amount and type, receiver balance,
+  whether the receiver is a merchant, time of day, and the receiver's transaction history. It has no device
+  features and no sender history. The legacy engine (`QTRUST_ENGINE=legacy`) uses only the transaction type, amount
+  and two balances.
 * In the QR pipeline the AI step needs payer-side balances that a QR does not carry. These are supplied as demo
   inputs, so the AI result depends on the balances entered.
 * The demonstration balances (`DEMO_PAYER_CONTEXT`) were chosen so that the model scores the demonstration payment
@@ -48,4 +53,5 @@ regulatory compliance, or as validated fraud prevention.
 * The standalone HTML demo (`standalone_demo.html`) contains the AI scoring only, with no QR verification. This is
   deliberate: security logic is not duplicated in JavaScript. Use the Flask or Streamlit versions for QR checks.
 * Windows is the tested platform. Other platforms are not tested.
-* Arabic text is not used in v1.3.0 (the project is English-only since v1.2.x).
+* Interface and explanation text is available in English, French and Arabic. The Arabic and French text was
+  written for this project and has not been reviewed by a professional translator.
