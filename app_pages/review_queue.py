@@ -6,7 +6,7 @@ records "Confirmed fraud" here. "Legitimate" records a false alarm. Every action
 import pandas as pd
 import streamlit as st
 
-from qtrust import agent, assistant
+from qtrust import agent, assistant, privacy
 from qtrust.workflow import (AGENT_STATUSES, AWAITING_CUSTOMER, AWAY_APPROVE_MAX_DZD, CONFIRMED_FRAUD, ESCALATED,
                              FINAL_STATUSES, HOLD_HOURS, LEGITIMATE, MAX_REASON_CHARS, OPEN, WAIT_LIMIT_MINUTES,
                              WorkflowError, agent_decided, agree_with_agent, append_decision_log, apply_disposition,
@@ -166,8 +166,24 @@ else:
     d1, d2, d3, d4 = st.columns(4)
     d1.metric(t("rq.payment_type"), t("rq.type_p2p") if tx.get("is_p2p") else t("rq.type_shop"), border=True)
     d2.metric(t("rq.amount"), fmt_dzd(tx["amount"]), border=True)
-    d3.metric(t("rq.balance"), fmt_dzd(tx["payer_balance_dzd"]), border=True)
+    if "balance" in case.get("revealed", []):
+        d3.metric(t("rq.balance"), fmt_dzd(tx["payer_balance_dzd"]), border=True)
+    else:  # data minimisation: a band by default, the exact value only with a reason (logged)
+        _low, _high = privacy.balance_band(tx["payer_balance_dzd"])
+        d3.metric(t("rq.balance"), t("pv.band", low=fmt_dzd(_low), high=fmt_dzd(_high)) if _high
+                  else t("pv.band_top", low=fmt_dzd(_low)), border=True, help=t("pv.band_help"))
     d4.metric(t("rq.device_age"), f"{tx['device_age_days']:.0f}", border=True)
+    if "balance" not in case.get("revealed", []):
+        with st.popover(t("pv.reveal"), icon=":material/visibility:"):
+            with st.form(f"reveal_{ref}", border=False):
+                _why = st.text_input(t("pv.reveal_reason"), max_chars=privacy.MAX_REVEAL_REASON,
+                                     key=f"reveal_reason_{ref}", help=t("pv.reveal_help"))
+                if st.form_submit_button(t("pv.reveal_go"), type="primary"):
+                    try:
+                        append_decision_log(privacy.record_reveal(store, ref, "balance", _why))
+                        st.rerun()
+                    except privacy.PrivacyError:
+                        st.error(t("pv.reveal_need_reason"), icon=":material/error:")
     st.markdown(f"**{t('rq.why')}**")
     for r in case.get("reasons", []):
         st.write("- " + r)

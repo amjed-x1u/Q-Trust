@@ -128,6 +128,35 @@ class HistoryStore:
             return {"payments": self._db.execute("SELECT COUNT(*) FROM payments").fetchone()[0],
                     "devices": self._db.execute("SELECT COUNT(*) FROM devices").fetchone()[0]}
 
+    def oldest(self):
+        """Time of the oldest stored payment, or None."""
+        with self._lock:
+            row = self._db.execute("SELECT MIN(ts) FROM payments").fetchone()
+        return None if row[0] is None else int(row[0])
+
+    def purge_before(self, cutoff_ts):
+        """Delete payments older than `cutoff_ts` (retention). Devices first seen before it go too.
+
+        Admin action only: scoring never calls it. Counts over all past payments (a payer's earlier payments)
+        then cover the retention period only. Returns {"payments": n, "devices": n} deleted."""
+        with self._lock:
+            p = self._db.execute("DELETE FROM payments WHERE ts < ?", (int(cutoff_ts),)).rowcount
+            d = self._db.execute("DELETE FROM devices WHERE first_ts < ?", (int(cutoff_ts),)).rowcount
+            self._db.commit()
+        return {"payments": p, "devices": d}
+
+    def forget(self, customer_id):
+        """Erase one customer: their payments as payer and as receiver, and their devices.
+
+        The identifier is hashed with the same salt, so the clear value is never stored or compared.
+        Returns {"payments": n, "devices": n} deleted (0 and 0 when the customer is unknown)."""
+        k = self._key(customer_id)
+        with self._lock:
+            p = self._db.execute("DELETE FROM payments WHERE payer = ? OR receiver = ?", (k, k)).rowcount
+            d = self._db.execute("DELETE FROM devices WHERE payer = ?", (k,)).rowcount
+            self._db.commit()
+        return {"payments": p, "devices": d}
+
     def reset(self):
         """Delete all history. Used by the demo page and tests; never called by scoring."""
         with self._lock:

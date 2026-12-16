@@ -133,6 +133,22 @@ The first start creates `.venv` and installs `requirements.txt`. Pages:
 The sidebar has a **presentation mode** (larger numbers, fewer technical panels) and an explanation language
 (English, French, Arabic). The language changes text only, never the decision.
 
+### Customer privacy
+
+Built with Algeria's personal-data law in mind (Law 18-07 of 2018, amended by Law 25-11 of July 2025). This is
+not legal advice: a lawyer must review a real deployment.
+
+- **Hashed identifiers.** The history keeps payer, receiver and device identifiers as salted SHA-256 hashes,
+  never in clear text. The **Privacy and data** page warns while the public demo secret is in use: set
+  `QTRUST_HISTORY_SALT` to a secret value before real use.
+- **Least data in the analyst view.** The review queue shows the payer's balance as a range. The exact value
+  needs a reason; the reveal (case, field, reason, never the value) goes to the decision log and is listed on
+  the Privacy page.
+- **Retention.** History is kept for `QTRUST_RETENTION_DAYS` days (ASSUMPTION: 180). An admin deletes older
+  payments from the Privacy page. Scoring never deletes data.
+- **Right to erasure.** An admin erases one customer's payments (as payer and as receiver) and devices. The log
+  records the erasure and the number of rows, never the identifier.
+
 ### When no analyst is available
 
 The **Analyst review queue** has an "An analyst is on duty" switch. When nobody is on duty (or a case has
