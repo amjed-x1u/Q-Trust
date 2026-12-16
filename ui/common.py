@@ -128,3 +128,13 @@ def direction_css(lang):
 def theme_css():
     """Dark security theme. The values live in ui/theme.py (design tokens)."""
     return _theme.theme_css()
+
+
+def icon_button(icon, *, key, help, disabled=False, on_click=None, args=None):
+    """Round icon-only button in the white theme (light glass, dark icon, red glow ring).
+
+    `icon` is a Material icon string such as ":material/add:". `help` is the translated tooltip and the only
+    text, so it must come from t(). Returns True in the run when the button was pressed."""
+    with st.container(key=f"q_icon_{key}"):
+        return st.button("", icon=icon, key=f"icon_btn_{key}", help=help, disabled=disabled,
+                         on_click=on_click, args=args)

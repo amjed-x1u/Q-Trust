@@ -4,7 +4,7 @@ One source of truth for colours, radii, spacing and type. ui.common.theme_css() 
 from here, and .streamlit/config.toml mirrors the base colours. Change a value here, not on a page.
 
 Colour meaning: slate is the primary action colour. Red is used only for genuine security alerts (BLOCK,
-failed integrity checks). Amber means review, blue means confirm, green means low risk.
+failed integrity checks) and, decoratively, for the icon-button ring. Amber means review, blue means confirm, green means low risk.
 """
 
 TOKENS = {
@@ -24,6 +24,7 @@ TOKENS = {
     "danger": "#B91C1C",      # text-safe red (6.5:1 on white)
     "info": "#1D4ED8",        # confirm (5.2:1 on white)
     "on_accent": "#FFFFFF",   # text on primary buttons
+    "glow": "#DC2626",        # icon-button ring only (decorative, not a status colour)
 }
 
 RADIUS = {"control": "10px", "card": "16px", "pill": "999px"}
@@ -45,7 +46,7 @@ DECISION_COLORS = {
 
 
 def theme_css():
-    """Light theme: white surfaces, flat cards, solid slate primary button, no gradients or glows."""
+    """Light theme: white surfaces, flat cards, solid slate primary button. The one glow is the red ring on round icon buttons."""
     t = TOKENS
     return f"""<style>
     :root {{
@@ -100,4 +101,17 @@ def theme_css():
               background: {t['elevated']}; border: 1px solid {t['border']}; color: {t['text2']}; }}
     .q-date {{ font-size: 1.6rem; font-weight: 600; }}
     .q-muted {{ color: {t['text2']}; font-size: 0.9rem; }}
+    /* Round icon buttons: light glass, dark icon, red glow ring. Applied by ui.common.icon_button(); the button sits inside a nested tooltip wrapper, so a descendant selector is used. */
+    div[class*="st-key-q_icon_"] button {{
+        width: 48px; height: 48px; min-height: 48px; min-width: 48px; padding: 0; border-radius: 999px;
+        background: linear-gradient(180deg, #FFFFFF 0%, #EEF2F7 100%); color: {t['text']};
+        border: 1px solid {t['border']}; box-shadow: 0 0 0 3px rgba(220,38,38,0.12), 0 0 14px rgba(220,38,38,0.35),
+                                                     inset 0 1px 0 #FFFFFF;
+    }}
+    div[class*="st-key-q_icon_"] button:hover {{
+        box-shadow: 0 0 0 3px rgba(220,38,38,0.22), 0 0 22px rgba(220,38,38,0.55), inset 0 1px 0 #FFFFFF;
+        border-color: {t['glow']};
+    }}
+    div[class*="st-key-q_icon_"] button:disabled {{ opacity: 0.4; box-shadow: none; }}
+    div[class*="st-key-q_icon_"] button span[data-testid="stIconMaterial"] {{ font-size: 22px; }}
     </style>"""

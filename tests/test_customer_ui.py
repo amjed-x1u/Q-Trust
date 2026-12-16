@@ -152,7 +152,7 @@ def test_customer_page_blocks_a_sticker_swap_before_payment():
     assert [e.value for e in at.exception] == []
     at.selectbox(key="cust_expected").set_value("MER-DZ-0001")
     at.selectbox(key="cust_sticker_of").set_value("MER-DZ-0002")
-    _button(at, "cust_make").click()
+    _button(at, "icon_btn_cust_make").click()
     at.run()
     assert at.text_area(key="cust_qr_text").value.startswith("QTRUST1-S:")
     _button(at, "cust_check").click()
@@ -166,7 +166,7 @@ def test_customer_page_confirms_a_genuine_sticker_when_every_check_passes():
     at = AppTest.from_file(PAGE_CUSTOMER, default_timeout=180).run()
     at.selectbox(key="cust_expected").set_value("MER-DZ-0001")
     at.selectbox(key="cust_sticker_of").set_value("MER-DZ-0001")
-    _button(at, "cust_make").click()
+    _button(at, "icon_btn_cust_make").click()
     at.run()
     _button(at, "cust_check").click()
     at.run()

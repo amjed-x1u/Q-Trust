@@ -16,7 +16,7 @@ from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr
 from qtrust.qr.static import issue_static
 from qtrust.qr.scenarios import forged_sticker
 from qtrust.qr.ui import customer_summary, safety_checklist
-from ui.common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, t, ui_lang
+from ui.common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, icon_button, t, ui_lang
 from ui.theme import TOKENS
 
 registry = get_qr_registry()
@@ -88,7 +88,7 @@ expected = st.selectbox(t("cust.expected"), ids, format_func=name_of, key="cust_
 
 with st.expander(t("cust.demo_header")):
     sticker_of = st.selectbox(t("cust.sticker_of"), ids, format_func=name_of, key="cust_sticker_of")
-    if st.button(t("cust.make_sticker"), key="cust_make", icon=":material/qr_code_2:"):
+    if icon_button(":material/add:", key="cust_make", help=t("cust.make_sticker")):
         try:
             _, text = issue_static(registry, sticker_of, key_dir=DEFAULT_KEY_DIR)
             st.session_state["cust_qr_text"] = text
