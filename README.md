@@ -45,6 +45,8 @@ Built for the hackathon on top of that:
 | Decision agent | Recommends or decides APPROVE / REVIEW / BLOCK, with a human or the agent in control. | **Analyst review queue**, `qtrust/agent.py` |
 | Scam warning | Before paying, the customer says why they pay. Known scam stories (a fine by QR, a caller, a prize, a fake seller, a relative by message) give a warning in English, French, Arabic or Darija; a "stop" warning must be acknowledged before Confirm works. Fixed rules decide the level; Claude may reword it when `QTRUST_AGENT_ENGINE=claude`, falling back to the rule text. The Darija texts are a first draft for a native speaker to check. | **Customer: pay with a QR code**, `qtrust/scam.py` |
 | Stress test | Fraud patterns written outside the training generator, plus your own, run through the real engine. It reports honestly what is missed (mules on old or registered accounts, slow night-time testing). The simulation page also shows precision at a real-world fraud rate. | **Stress test**, **Model simulation**, `qtrust/stress.py` |
+| Mule network | A second check on receivers, across many payers: a daily watch list from the last 14 days (many distinct payers, mostly first-time, payments the model finds odd), with no labels. Chosen on validation, measured on test: it lists 753 of 872 mule and fake-merchant accounts, 91% of watched accounts are real mules, 0.2% of legitimate payments are touched. It adds no payment-level catches on this data (every fraud the model misses goes to a real shop); its value is freezing and tracing accounts. | **Mule network**, `qtrust/mules.py` |
+| Analyst assistant | For a case: the 50 most similar past payments and how many were fraud, what to check, and a draft reason without amounts or ids. It never decides; Claude may reword the note (`QTRUST_AGENT_ENGINE=claude`), falling back to the rule note. | **Analyst review queue**, `qtrust/assistant.py` |
 
 ## 3. How a payment is decided
 
@@ -175,6 +177,9 @@ qtrust/               the package
   costs.py            cost of a decision policy in DZD
   scam.py             scam warning in the payer's language (rules; optional Claude wording)
   stress.py           unseen fraud patterns run through the engine
+  mules.py            mule-network watch list (receivers across many payers)
+  assistant.py        analyst assistant: similar cases, checks, draft reason
+  reference.py        scored synthetic payments shared by the two above
   model_source.py     local model or Hugging Face copy        demo.py       hard-case scenarios
   i18n.py             EN / FR / AR text
   qr/                 signed QR payloads, registry, pipeline, decision combination

@@ -43,6 +43,13 @@ DYNAMIC = (
     + [f"stress.{k}_{n}" for k in ("p", "d") for n in ("control_shopping", "ato_drain", "aged_mule", "fake_fine",
                                                        "registered_mule_shop", "slow_drip", "night_card_testing")]
     + [f"stress.c_device_{v}" for v in ("usual", "new")] + [f"stress.c_type_{v}" for v in ("shop", "p2p")]
+    + [f"mule.rule_{r}" for r in ("crowd_model", "crowd_only")]
+    + [f"mule.kind_{k}" for k in ("mule", "fake_merchant", "person", "merchant")]
+    + [f"asst.lean_{k}" for k in ("fraud", "legit", "unclear", "unknown")]
+    + [f"asst.chk_{c}" for c in ("qr_signature", "qr_label", "device", "balance", "new_receiver", "young_account",
+                                  "crowd", "burst", "unusual_amount", "night", "none")]
+    + [f"asst.sc_{s}" for s in ("qr_replaced", "wrong_beneficiary", "social_engineering", "account_takeover",
+                                 "fake_merchant", "none")]
     + ["mdl.two_risk", "mdl.two_qr", "mdl.two_url"]
     + [f"mdl.lim{i}" for i in range(1, 6)]
 )

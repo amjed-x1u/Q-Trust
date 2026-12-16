@@ -21,7 +21,7 @@ PAGE_DIR = os.path.join(config.ROOT, "app_pages")
 LANGS = ("en", "fr", "ar")
 PAGES = ["dashboard.py", "assess_payment.py", "hard_case.py", "review_queue.py", "incident_history.py",
          "customer_qr.py", "analyst_qr.py", "qr_lab.py", "model_qrsim.py", "system_architecture.py",
-         "settings_about.py", "model_simulation.py", "cost_thresholds.py", "fraud_stress.py"]
+         "settings_about.py", "model_simulation.py", "cost_thresholds.py", "fraud_stress.py", "mule_network.py"]
 # A payment the model flags (peer-to-peer, new device, unsigned QR, low account age).
 SUSPICIOUS = {"amount": 95000, "category": "p2p", "t": 1767000000, "payer_id": "P1", "receiver_id": "R9",
               "device_id": "new-phone", "device_age_days": 2, "payer_balance_dzd": 96000, "payer_wilaya": 16,

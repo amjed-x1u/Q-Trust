@@ -177,6 +177,8 @@ def record_assessment(store, result):
         # The reasons and signals are stored with the case, so the analyst sees what the model saw at decision time.
         "reasons": list(result.get("reasons", [])),
         "signals": [dict(s) for s in result.get("signals", [])],
+        # The model's inputs at decision time, for the analyst assistant (kept in memory, never in the audit log).
+        "features": dict(result.get("features", {})),
         "thresholds": result.get("thresholds"),
     }
     store["cases"][ref] = case

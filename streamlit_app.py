@@ -46,6 +46,7 @@ pages = {
         st.Page("app_pages/model_simulation.py", title=t("nav.simulation"), icon=":material/play_circle:"),
         st.Page("app_pages/cost_thresholds.py", title=t("nav.costs"), icon=":material/savings:"),
         st.Page("app_pages/fraud_stress.py", title=t("nav.stress"), icon=":material/science:"),
+        st.Page("app_pages/mule_network.py", title=t("nav.mules"), icon=":material/hub:"),
         st.Page("app_pages/system_architecture.py", title=t("nav.architecture"), icon=":material/account_tree:"),
     ],
     t("nav.settings"): [

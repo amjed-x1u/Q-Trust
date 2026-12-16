@@ -6,12 +6,12 @@ records "Confirmed fraud" here. "Legitimate" records a false alarm. Every action
 import pandas as pd
 import streamlit as st
 
-from qtrust import agent
+from qtrust import agent, assistant
 from qtrust.workflow import (AGENT_STATUSES, AWAITING_CUSTOMER, CONFIRMED_FRAUD, ESCALATED, FINAL_STATUSES,
                              LEGITIMATE, MAX_REASON_CHARS, OPEN, WorkflowError, agent_decided, append_decision_log,
                              apply_disposition, ask_customer, can_transition, customer_cases, queue,
                              record_agent_decision, record_customer_answer, summary)
-from ui.common import decision_badge, fmt_dzd, fmt_score, init_state, t
+from ui.common import decision_badge, fmt_dzd, fmt_score, init_state, pct, t, ui_lang
 
 
 def status_label(code):
@@ -23,6 +23,11 @@ st.title(t("rq.title"))
 st.caption(t("rq.caption"))
 
 store = st.session_state["store"]
+
+
+def use_note(ref, note):
+    """Copy the assistant's draft into the reason box (runs before the page is drawn again)."""
+    st.session_state[f"reason_{ref}"] = note[:MAX_REASON_CHARS]
 
 
 def run_agent(case, mode):
@@ -130,6 +135,35 @@ else:
             st.rerun()
         if current in AGENT_STATUSES:
             st.caption(t("rq.agent_override_note"))
+
+    # ------------------------------------------------------------------ the analyst assistant (never decides)
+    with st.container(border=True):
+        st.markdown(f"**{t('asst.title')}**")
+        advice = st.session_state.setdefault("assist", {}).get(ref)
+        if advice is None:
+            st.caption(t("asst.intro"))
+            if st.button(t("asst.ask"), key=f"assist_{ref}", icon=":material/support_agent:"):
+                with st.spinner(t("asst.loading")):
+                    st.session_state["assist"][ref] = assistant.advise_with_engine(case, ui_lang(),
+                                                                                   engine=agent.engine_name())
+                st.rerun()
+        else:
+            sim = advice["similar"]
+            if sim:
+                st.markdown(t("asst.similar", fraud=sim["fraud"], n=sim["n"], share=pct(sim["share"])))
+                if sim["fraud"] and sim["top_scenario"]:
+                    st.caption(t("asst.top_scenario", name=t("asst.sc_" + sim["top_scenario"])))
+            else:
+                st.caption(t("asst.no_features"))
+            st.markdown(f"**{t('asst.lean_' + advice['lean'])}**")
+            st.markdown(f"**{t('asst.checks_title')}**")
+            for check in advice["checks"]:
+                st.write("- " + t("asst.chk_" + check))
+            st.markdown(f"**{t('asst.note_title')}**")
+            st.info(advice["note"], icon=":material/edit_note:")
+            st.button(t("asst.use_note"), key=f"use_note_{ref}", icon=":material/content_paste:",
+                      on_click=use_note, args=(ref, advice["note"]), disabled=current in FINAL_STATUSES)
+            st.caption(t("asst.source", source=advice["source"]))
 
     # ------------------------------------------------------------------ the customer's confirmation
     answer_state = case.get("customer")
