@@ -40,6 +40,7 @@ def test_icon_button_renders_with_its_tooltip_and_no_warnings(tmp_path):
 
 def _app_css(view):
     at = AppTest.from_file(os.path.join(config.ROOT, "streamlit_app.py"), default_timeout=180)
+    at.session_state["account"] = {"username": "test-admin", "role": "admin"}
     at.session_state["view_mode"] = view
     at.run()
     assert not at.exception
@@ -70,9 +71,10 @@ def test_new_session_on_an_admin_address_starts_in_the_admin_view():
     assert initial_view(None, admin) == "user"
 
 
-def test_a_fresh_session_without_an_address_starts_as_customer():
+def test_a_signed_out_visitor_sees_only_the_sign_in_screen():
     at = AppTest.from_file(os.path.join(config.ROOT, "streamlit_app.py"), default_timeout=180)
     at.run()
     assert not at.exception
-    assert at.session_state["view_mode"] == "user"
     assert [w.value for w in at.warning] == []
+    assert "account" not in at.session_state
+    assert any("Sign in to Q-TRUST" in title.value for title in at.title)

@@ -25,6 +25,8 @@ HISTORY_PATH = os.environ.get("QTRUST_HISTORY_PATH", os.path.join(DATA_DIR, "pay
 REF_STORE_PATH = os.environ.get("QTRUST_REF_PATH", os.path.join(DATA_DIR, "qr_refs.sqlite"))
 # Append-only decision log (one JSON line per assessment or analyst disposition). No amounts, no identifiers.
 DECISION_LOG_PATH = os.environ.get("QTRUST_DECISION_LOG", os.path.join(DATA_DIR, "decision_log.jsonl"))
+# Sign-in accounts for the Streamlit app (salted password hashes only). Ignored by git.
+ACCOUNTS_PATH = os.environ.get("QTRUST_ACCOUNTS_PATH", os.path.join(DATA_DIR, "accounts.sqlite"))
 
 REGISTRY_PATH = os.path.join(ROOT, "registry", "merchants.json")
 KEY_DIR = os.path.join(ROOT, "local_keys")

@@ -152,3 +152,11 @@ def initial_view(url, admin_paths):
 
     path = urlparse(url or "").path.strip("/").split("/")[-1]
     return "admin" if path and path in set(admin_paths) else "user"
+
+
+@st.cache_resource
+def get_accounts(path=None):
+    """The sign-in account store, opened once per process."""
+    from qtrust.accounts import AccountStore
+
+    return AccountStore(path or config.ACCOUNTS_PATH)

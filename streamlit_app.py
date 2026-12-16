@@ -10,6 +10,7 @@ import streamlit as st
 
 import qtrust.i18n as qtrust_i18n
 from ui.common import admin_css, direction_css, get_engine, init_state, initial_view, t, theme_css, ui_lang
+from ui import signin
 
 st.set_page_config(page_title="Q-TRUST · QR payment risk", page_icon=":material/shield:",
                    layout="wide", initial_sidebar_state="auto")
@@ -24,6 +25,23 @@ st.markdown(
     unsafe_allow_html=True,
 )
 st.markdown(theme_css() + direction_css(ui_lang()), unsafe_allow_html=True)
+
+
+def _language_selector():
+    st.selectbox(t("shell.language"), list(qtrust_i18n.LANGUAGES), key="ui_lang",
+                 format_func=lambda code: qtrust_i18n.bundle(code)["language"],
+                 help=t("shell.language_help"), label_visibility="collapsed")
+
+
+# Sign-in gate: nothing but the sign-in screen until someone signs in (customer or bank admin).
+_account = signin.signed_in()
+if _account is None:
+    _, _lang_box = st.columns([7, 2])
+    with _lang_box:
+        _language_selector()
+    signin.render()
+    st.stop()
+_role = _account["role"]
 
 # Two separate interfaces over the same pages. "Customer" is what a payer or a shop uses. "Bank admin" is the
 # analyst and management side. This is a layout separation, not a login: no access control is implied.
@@ -65,21 +83,36 @@ admin_pages = {
     ],
 }
 
-# A new session opened on an admin page's address (bookmark, refresh) starts in the admin view, so the page is found.
+# Which pages only one view lists, so an address (bookmark, refresh) opens the view that has the page.
 _user_paths = {p.url_path for group in user_pages.values() for p in group}
-_admin_only = {p.url_path for group in admin_pages.values() for p in group} - _user_paths
-if "view_mode" not in st.session_state:
-    st.session_state["view_mode"] = initial_view(st.context.url, _admin_only)
+_admin_paths = {p.url_path for group in admin_pages.values() for p in group}
+_admin_only = _admin_paths - _user_paths
+_user_only = _user_paths - _admin_paths
+if _role != "admin":
+    st.session_state["view_mode"] = "user"  # customers see only the customer pages
+elif "view_mode" not in st.session_state:
+    # Admins start in the admin view, or in the customer view when the address asks for a customer page.
+    _asked = initial_view(st.context.url, _user_only)
+    st.session_state["view_mode"] = "user" if _asked == "admin" else "admin"
 
 with st.sidebar:
     st.markdown("### Q-TRUST")
     st.caption(t("shell.brand_sub"))
-    _view = st.segmented_control(
-        t("shell.view_label"), ["user", "admin"], key="view_mode",
-        format_func=lambda v: t("shell.view_user") if v == "user" else t("shell.view_admin"),
-        help=t("shell.view_help"), width="stretch") or "user"
+    if _role == "admin":
+        _view = st.segmented_control(
+            t("shell.view_label"), ["user", "admin"], key="view_mode",
+            format_func=lambda v: t("shell.view_user") if v == "user" else t("shell.view_admin"),
+            help=t("shell.view_help"), width="stretch") or "admin"
+    else:
+        _view = "user"
     st.caption(t("shell.view_user_help") if _view == "user" else t("shell.view_admin_help"))
     st.toggle(t("shell.presentation"), key="presentation_mode", help=t("shell.presentation_help"))
+    st.divider()
+    st.caption(t("auth.signed_in_as", name=_account["username"],
+                 role=t("auth.role_admin") if _role == "admin" else t("auth.role_customer")))
+    if st.button(t("auth.signout"), icon=":material/logout:", key="signout", width="stretch"):
+        signin.sign_out()
+        st.rerun()
 
 nav = st.navigation(user_pages if _view == "user" else admin_pages)
 if _view == "admin":
@@ -99,8 +132,6 @@ with _status:
     _dot = ":green[●]" if _status_ok else ":red[●]"
     st.markdown(f"{_dot} {t('shell.system')}: {_status_text}")
 with _lang:
-    st.selectbox(t("shell.language"), list(qtrust_i18n.LANGUAGES), key="ui_lang",
-                 format_func=lambda code: qtrust_i18n.bundle(code)["language"],
-                 help=t("shell.language_help"), label_visibility="collapsed")
+    _language_selector()
 
 nav.run()

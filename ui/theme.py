@@ -84,11 +84,11 @@ def theme_css():
     .stButton > button:focus-visible, .stFormSubmitButton > button:focus-visible {{
         outline: 2px solid {t['accent2']}; outline-offset: 2px;
     }}
-    .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {{
+    .stButton > button[kind^="primary"], .stFormSubmitButton > button[kind^="primary"] {{
         background: {t['accent']}; border-color: {t['accent']}; color: {t['on_accent']};
         box-shadow: 0 0 0 3px {t['glow_soft']}, 0 0 16px rgba(220,38,38,0.40);
     }}
-    .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover {{
+    .stButton > button[kind^="primary"]:hover, .stFormSubmitButton > button[kind^="primary"]:hover {{
         background: {t['accent2']}; border-color: {t['accent2']}; color: {t['on_accent']};
         box-shadow: 0 0 0 3px {t['glow_soft']}, 0 0 22px rgba(220,38,38,0.55);
     }}
@@ -145,11 +145,11 @@ def admin_css():
     [data-testid="stMetric"]:hover {{ box-shadow: {halo_hover}; }}
     /* Buttons: pills; secondary ones are glass with a red glow on hover */
     .stButton > button, .stFormSubmitButton > button, .stDownloadButton > button {{ border-radius: 999px; }}
-    .stButton > button:not([kind="primary"]), .stFormSubmitButton > button:not([kind="primary"]),
+    .stButton > button:not([kind^="primary"]), .stFormSubmitButton > button:not([kind^="primary"]),
     .stDownloadButton > button {{
         background: {glass}; border: 1px solid {t['border']}; box-shadow: 0 1px 2px rgba(15,23,42,0.06);
     }}
-    .stButton > button:not([kind="primary"]):hover, .stFormSubmitButton > button:not([kind="primary"]):hover,
+    .stButton > button:not([kind^="primary"]):hover, .stFormSubmitButton > button:not([kind^="primary"]):hover,
     .stDownloadButton > button:hover {{ border-color: {t['accent']}; box-shadow: {focus}; color: {t['text']}; }}
     /* Inputs, selects and text areas: rounded glass fields that glow red when focused */
     [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] {{

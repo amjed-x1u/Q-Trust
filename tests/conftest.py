@@ -8,6 +8,7 @@ sys.path.insert(0, ROOT)
 os.environ.setdefault("QTRUST_HISTORY_PATH", ":memory:")
 os.environ.setdefault("QTRUST_DECISION_LOG", os.path.join(ROOT, "data", "test_decision_log.jsonl"))
 os.environ.setdefault("QTRUST_REF_PATH", os.path.join(ROOT, "data", "test_qr_refs.sqlite"))
+os.environ.setdefault("QTRUST_ACCOUNTS_PATH", os.path.join(ROOT, "data", "test_accounts.sqlite"))
 
 import pytest  # noqa: E402
 

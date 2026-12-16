@@ -133,6 +133,26 @@ The first start creates `.venv` and installs `requirements.txt`. Pages:
 The sidebar has a **presentation mode** (larger numbers, fewer technical panels) and an explanation language
 (English, French, Arabic). The language changes text only, never the decision.
 
+### Sign-in
+
+The web app opens on a sign-in screen. There are two kinds of account:
+
+- **Customer**: created on the sign-in screen ("Create a customer account"). Sees only the customer pages
+  (pay with a QR code, check a merchant sticker, about).
+- **Bank admin**: created only from a terminal, never from the web page. Sees every page and can switch to the
+  customer view.
+
+Create the first bank admin from the project folder (the password is typed and never shown):
+
+```powershell
+.venv\Scripts\python.exe -m qtrust.accounts add-admin <username>
+```
+
+Accounts are stored in `data/accounts.sqlite` (ignored by git; set `QTRUST_ACCOUNTS_PATH` to move it). Only a
+salted PBKDF2 hash of each password is kept, and five wrong passwords in a row lock the account for five minutes.
+Refreshing the browser tab signs you out. This sign-in protects the web app only: the Flask API (`app.py`) is
+unchanged and open. For a real bank, replace it with the bank's identity provider (Streamlit `st.login`, OIDC).
+
 ## 6. Tests
 
 ```powershell

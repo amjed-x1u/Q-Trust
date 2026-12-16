@@ -31,6 +31,8 @@ DYNAMIC = (
     + [f"merch.habit_{i}" for i in range(1, 5)]
     + [f"asm.ev{i}" for i in range(1, 7)]
     + [f"res.word.{d}" for d in ("APPROVE", "VERIFY", "REVIEW", "BLOCK")]
+    + [f"auth.err_{c}" for c in ("bad_credentials", "locked", "bad_username", "weak_password",
+                                  "long_password", "taken", "bad_role")]
     + [f"wf.{c}" for c in ("OPEN", "ESCALATED", "CONFIRMED_FRAUD", "LEGITIMATE", "AGENT_APPROVED", "AGENT_BLOCKED")]
     + [f"rq.{k}_{m}" for k in ("mode", "mode_help") for m in ("human", "agent")]
     + [f"rq.engine_{e}" for e in ("rules", "claude")]
