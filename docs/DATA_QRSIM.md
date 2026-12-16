@@ -64,11 +64,11 @@ Reading the table:
 - XGBoost and Random Forest are equivalent here; XGBoost is kept (smaller, faster, same engine as the platform).
 - Learning curves: validation log loss flat after about 200 trees, early stopping at 356; small train/validation gap.
 
-Three levels on the test window (T_verify = 0.0206: at most 10 % of validation payments get an extra step;
-T_review = 0.4674: best validation F1): APPROVE 87.6 % of payments (2.9 % of frauds), VERIFY 4.6 % (1.2 %),
-REVIEW 7.8 % (95.9 % of frauds, precision 96.3 %).
+Three decisions on the test window (review_from = 0.0206: about 10 % of validation payments reach REVIEW or
+above; block_from = 0.4674: best validation F1). APPROVE 87.7 % of payments (125 frauds missed, 2.9 % of all frauds),
+REVIEW 4.6 % (50 frauds, precision 2.0 %), BLOCK 7.8 % (4,085 frauds, 95.9 % of all frauds, precision 96.3 %).
 
-Recall by scenario (REVIEW / VERIFY or REVIEW): QR replacement 0.909 / 0.913, wrong beneficiary 0.890 / 0.943,
+Recall by scenario (BLOCK / REVIEW or BLOCK): QR replacement 0.909 / 0.913, wrong beneficiary 0.890 / 0.943,
 social engineering 0.991 / 1.000, account takeover 0.995 / 1.000, fake merchant 0.996 / 1.000.
 
 ## Limits

@@ -36,15 +36,14 @@ regulatory compliance, or as validated fraud prevention.
 
 ## Model and data
 
-* The default engine (v3, XGBoost) uses 22 features known before the payment: amount and type, receiver balance,
-  whether the receiver is a merchant, time of day, and the receiver's transaction history. It has no device
-  features and no sender history. The legacy engine (`QTRUST_ENGINE=legacy`) uses only the transaction type, amount
-  and two balances.
+* The model (QR-Sim XGBoost) uses 24 features known at payment time: amount and its ratios, payer and receiver
+  history counts, device age, time of day, merchant status, same-wilaya, and the QR signature checks. Its training
+  and evaluation data are synthetic (see `docs/DATA_QRSIM.md`).
 * In the QR pipeline the AI step needs payer-side balances that a QR does not carry. These are supplied as demo
   inputs, so the AI result depends on the balances entered.
 * The demonstration balances (`DEMO_PAYER_CONTEXT`) were chosen so that the model scores the demonstration payment
   as APPROVE. They illustrate the pipeline and are not representative of real accounts.
-* The model's documented limitations (synthetic data, no real-world calibration) still apply. See `MODEL_CARD.md`.
+* The model's documented limitations (synthetic data, no real-world calibration) still apply. See `docs/DATA_QRSIM.md`.
 
 ## Engineering
 

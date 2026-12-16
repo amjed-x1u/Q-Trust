@@ -20,7 +20,7 @@ from qtrust.qr.registry import MerchantRegistry, provision_demo_keys
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("qtrust")
 
-app = Flask(__name__, static_folder=os.path.join(config.ROOT, "static"), static_url_path="/static")
+app = Flask(__name__, static_folder=None)  # no static files are served; the API is JSON only
 app.json.ensure_ascii = False  # UTF-8 JSON, readable text
 # Global cap 3 MB: needed for QR image uploads. The JSON endpoints keep their own 16 KB limit.
 app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024

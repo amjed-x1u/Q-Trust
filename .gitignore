@@ -57,3 +57,6 @@ data/test_*.sqlite
 /tools/build_release.py
 /app_pages/risk_assessment.py
 /app_pages/scan_analyze.py
+/app_pages/model_v3.py
+/app_pages/model_intelligence.py
+/app_pages/model_performance.py
