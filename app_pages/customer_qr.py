@@ -4,10 +4,12 @@ the amount and one decision. Nothing is transferred in this prototype.
 Flow: choose the merchant you are paying, paste or upload the QR, enter the amount, check, read the
 confirmation screen, confirm. Confirming re-checks the QR and records its payment reference as used.
 """
+import html
 import secrets
 
 import streamlit as st
 
+from qtrust import agent, scam
 from qtrust.qr.registry import DEFAULT_KEY_DIR
 from qtrust.qr.payload import QRError
 from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr
@@ -15,6 +17,7 @@ from qtrust.qr.static import issue_static
 from qtrust.qr.scenarios import forged_sticker
 from qtrust.qr.ui import customer_summary, safety_checklist
 from ui.common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, t, ui_lang
+from ui.theme import TOKENS
 
 registry = get_qr_registry()
 service = get_engine()
@@ -27,6 +30,47 @@ name_of = lambda mid: names.get(mid, mid)  # noqa: E731
 
 CHECK_ICONS = {"pass": ("check_circle", "green"), "warn": ("warning", "orange"),
                "fail": ("cancel", "red"), "skip": ("remove_circle_outline", "gray")}
+
+
+WARNING_LANGS = {code: scam.language_name(code) for code in scam.LANGS}
+
+
+def scam_check(case, summary):
+    """Ask why the payer is paying and warn about known scam stories. Returns True while Confirm must wait
+    (a "stop" warning the payer has not acknowledged)."""
+    st.markdown(f"**{t('scam.title')}**")
+    purpose = st.selectbox(t("scam.question"), scam.PURPOSES, format_func=lambda p: t("scam.p_" + p),
+                           key=f"scam_purpose_{case['ref']}")
+    merchant = registry.merchant(summary["merchant_id"]) if summary["merchant_id"] else None
+    facts = {"amount": case["amount"], "balance": DEMO_PAYER_CONTEXT["payer_balance_dzd"],
+             "payee_verified": summary["verified"],
+             "receiver_account_age_days": ((merchant or {}).get("metadata") or {}).get("account_age_days")}
+    result = scam.assess(purpose, facts)
+    if result["level"] == "none":
+        return False
+    default_lang = lang if lang in WARNING_LANGS else "en"
+    wlang = st.segmented_control(t("scam.language"), list(WARNING_LANGS), default=default_lang,
+                                 format_func=WARNING_LANGS.get, key=f"scam_lang_{case['ref']}") or default_lang
+    # One Claude call per (purpose, language) at most; the rule texts are used offline or on any failure.
+    cache = st.session_state.setdefault("scam_texts", {})
+    key = (case["ref"], purpose, wlang, tuple(result["patterns"]))
+    if key not in cache:
+        cache[key] = scam.localized_warning(result, wlang, engine=agent.engine_name())
+    text = cache[key]
+    stop = result["level"] == "stop"
+    colour = TOKENS["danger"] if stop else TOKENS["warning"]
+    direction = "rtl" if wlang in ("ar", "dz") else "ltr"
+    items = "".join(f"<li>{html.escape(line)}</li>" for line in text["lines"])
+    st.markdown(
+        f"<div dir='{direction}' style='border:1px solid {colour};border-inline-start:6px solid {colour};"
+        f"border-radius:10px;padding:12px 16px;margin:4px 0 8px'>"
+        f"<div style='color:{colour};font-weight:700;font-size:1.05rem;margin-bottom:6px'>{html.escape(text['title'])}</div>"
+        f"<ul style='margin:0;padding-inline-start:1.2em'>{items}</ul></div>", unsafe_allow_html=True)
+    st.caption(t("scam.source", source=text["source"]))
+    if result["level"] != "stop":
+        return False
+    ack = st.checkbox(text["ack"], key=f"scam_ack_{case['ref']}_{purpose}")
+    return not ack
 
 
 def new_reference():
@@ -117,11 +161,14 @@ if case:
             st.markdown(f"**{t('cust.why')}**")
             for reason in summary["reasons"]:
                 st.write("- " + reason)
+        scam_hold = False
+        if not confirmed and summary["can_pay"]:
+            scam_hold = scam_check(case, summary)
         if confirmed:
             st.success(t("cust.done"), icon=":material/check_circle:")
         else:
             c1, c2 = st.columns(2)
-            if c1.button(t("cust.confirm"), type="primary", disabled=not summary["can_pay"],
+            if c1.button(t("cust.confirm"), type="primary", disabled=not summary["can_pay"] or scam_hold,
                          key="cust_confirm", icon=":material/payments:"):
                 # Re-check now and record the reference as used. A repeat of this payment is refused.
                 src = case["source"]

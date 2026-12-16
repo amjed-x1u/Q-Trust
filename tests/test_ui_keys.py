@@ -38,6 +38,11 @@ DYNAMIC = (
     + ["chk.risk.warn"] + [f"chk.state_{s}" for s in ("pass", "warn", "fail", "skip")]
     + [f"cost.p_{p}_{m}" for p in ("current", "by_cost") for m in ("analyst", "customer")]
     + [f"cost.read{i}" for i in range(1, 5)]
+    + [f"scam.p_{p}" for p in ("shop_here", "online_seller", "fine_or_bill", "asked_by_caller",
+                               "prize_or_investment", "family_request", "other")]
+    + [f"stress.{k}_{n}" for k in ("p", "d") for n in ("control_shopping", "ato_drain", "aged_mule", "fake_fine",
+                                                       "registered_mule_shop", "slow_drip", "night_card_testing")]
+    + [f"stress.c_device_{v}" for v in ("usual", "new")] + [f"stress.c_type_{v}" for v in ("shop", "p2p")]
     + ["mdl.two_risk", "mdl.two_qr", "mdl.two_url"]
     + [f"mdl.lim{i}" for i in range(1, 6)]
 )

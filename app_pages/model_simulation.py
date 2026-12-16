@@ -9,6 +9,7 @@ import streamlit as st
 
 from qtrust.i18n import text
 from qtrust.simulation import run
+from qtrust.stress import precision_at_rate
 from ui.common import DECISION_COLORS, fmt_dzd, init_state, pct, t, ui_lang
 from ui.theme import TOKENS
 
@@ -91,6 +92,21 @@ with m1.container(border=True):
 with m2.container(border=True):
     st.markdown(f"**{t('sim.rule_block')}**")
     st.dataframe(metric_table(result["metrics_block_only"]), hide_index=True, width="stretch")
+
+# ------------------------------------------------------------------ the same model at a real-world fraud rate
+st.subheader(t("sim.rate_title"))
+st.caption(t("sim.rate_note"))
+rate = st.select_slider(t("sim.rate_slider"), options=[0.001, 0.002, 0.005, 0.01, 0.02, 0.04, 0.08], value=0.005,
+                        format_func=lambda r: f"{r * 100:g}%", key="sim_rate")
+rate_rows = []
+for rule, m in ((t("sim.rule_review"), result["metrics_review_or_block"]),
+                (t("sim.rule_block"), result["metrics_block_only"])):
+    fpr = m["FP"] / (m["FP"] + m["TN"]) if (m["FP"] + m["TN"]) else 0.0
+    p = precision_at_rate(m["recall"], fpr, rate)
+    rate_rows.append({t("sim.col_rule"): rule, t("sim.m_recall"): pct(m["recall"]),
+                      t("sim.col_fpr"): pct(fpr), t("sim.col_precision_at"): pct(p),
+                      t("sim.col_per100"): t("sim.per100", n=f"{p * 100:.0f}", m=f"{100 - p * 100:.0f}")})
+st.dataframe(pd.DataFrame(rate_rows), hide_index=True, width="stretch")
 
 st.subheader(t("sim.sample_title"))
 st.caption(t("sim.sample_note"))

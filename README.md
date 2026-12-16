@@ -43,6 +43,8 @@ Built for the hackathon on top of that:
 | Ask the customer first | REVIEW cases can go to the customer ("was this you?") instead of an analyst. Yes releases the payment; "not me" puts the case first in the analyst queue. BLOCK always goes to an analyst. | **Analyst review queue**, `qtrust/workflow.py` |
 | Cost and thresholds | What each way of deciding costs in DZD (fraud lost, analyst time, held payments, messages), with thresholds chosen by cost on validation and costed on test. The app's own thresholds are not changed. | **Cost and thresholds**, `qtrust/costs.py` |
 | Decision agent | Recommends or decides APPROVE / REVIEW / BLOCK, with a human or the agent in control. | **Analyst review queue**, `qtrust/agent.py` |
+| Scam warning | Before paying, the customer says why they pay. Known scam stories (a fine by QR, a caller, a prize, a fake seller, a relative by message) give a warning in English, French, Arabic or Darija; a "stop" warning must be acknowledged before Confirm works. Fixed rules decide the level; Claude may reword it when `QTRUST_AGENT_ENGINE=claude`, falling back to the rule text. The Darija texts are a first draft for a native speaker to check. | **Customer: pay with a QR code**, `qtrust/scam.py` |
+| Stress test | Fraud patterns written outside the training generator, plus your own, run through the real engine. It reports honestly what is missed (mules on old or registered accounts, slow night-time testing). The simulation page also shows precision at a real-world fraud rate. | **Stress test**, **Model simulation**, `qtrust/stress.py` |
 
 ## 3. How a payment is decided
 
@@ -171,6 +173,8 @@ qtrust/               the package
   xgb.py              pure-Python XGBoost walker              workflow.py   analyst queue and log
   agent.py            decision agent (rules or Claude)        simulation.py model simulation
   costs.py            cost of a decision policy in DZD
+  scam.py             scam warning in the payer's language (rules; optional Claude wording)
+  stress.py           unseen fraud patterns run through the engine
   model_source.py     local model or Hugging Face copy        demo.py       hard-case scenarios
   i18n.py             EN / FR / AR text
   qr/                 signed QR payloads, registry, pipeline, decision combination
