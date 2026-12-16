@@ -4,10 +4,14 @@ Fraud where the customer is tricked into paying (a fake fine, a "bank" caller, a
 every technical check: the payer authorises it. The only defence is to ask WHY they pay and to warn them when
 the answer matches a known scam story. This module does that with fixed rules; nothing is learned.
 
-    assess(purpose, facts) -> {"level": "none" | "caution" | "stop", "patterns": [...]}
+    assess(purpose, facts, signs) -> {"level": "none" | "caution" | "stop", "patterns": [...]}
     warning(result, lang)  -> {"title", "lines"} in the chosen language (rule texts)
     claude_warning(...)    -> optional: Claude rewrites the SAME patterns in the chosen language. The level is
                               always the rules' level; Claude never lowers it. Any failure keeps the rule texts.
+
+Warning signs are asked apart from the purpose, because a scammer on the phone often tells the victim what to
+answer ("say you are buying something"). The largest losses in Algeria come from callers posing as Algérie Poste
+or bank staff who obtain codes or push a fake app; any sign of that is a "stop", whatever the purpose.
 
 "stop" asks the payer to tick "I have checked, this is not a scam" before Confirm works. It is friction, not a
 block: the payer stays in charge of their own money, as in authorised-payment rules.
@@ -21,26 +25,36 @@ from qtrust.i18n import bundle
 PURPOSES = ("shop_here", "online_seller", "fine_or_bill", "asked_by_caller", "prize_or_investment",
             "family_request", "other")
 LANGS = ("en", "fr", "ar", "dz")
-STOP_PATTERNS = ("fine_by_qr", "caller_pressure", "prize_upfront")
-PATTERNS = ("fine_by_qr", "caller_pressure", "prize_upfront", "online_prepay", "family_impersonation",
+# Warning signs the payer can tick, whatever the purpose, and the pattern each one raises.
+SIGNS = ("on_call", "posing_official", "asked_code", "install_app")
+SIGN_PATTERNS = {"on_call": "live_coaching", "posing_official": "staff_impersonation",
+                 "asked_code": "code_request", "install_app": "fake_app"}
+STOP_PATTERNS = ("fine_by_qr", "caller_pressure", "prize_upfront", "live_coaching", "staff_impersonation",
+                 "code_request", "fake_app")
+PATTERNS = ("live_coaching", "staff_impersonation", "code_request", "fake_app", "fine_by_qr", "caller_pressure", "prize_upfront", "online_prepay", "family_impersonation",
             "drains_account", "unverified_payee", "new_receiver")
 DRAIN_SHARE = 0.8
 NEW_RECEIVER_DAYS = 30
 
 
-def assess(purpose, facts):
+def assess(purpose, facts, signs=()):
     """Scam level and matched patterns.
 
     facts: amount, balance (DZD), payee_verified (QR verified against the registry), receiver_account_age_days.
+    signs: warning signs the payer ticked (see SIGNS); each one is a "stop", whatever the purpose.
     """
     if purpose not in PURPOSES:
         raise ValueError(f"unknown purpose {purpose!r}")
-    found = []
+    unknown = [x for x in signs if x not in SIGNS]
+    if unknown:
+        raise ValueError(f"unknown warning sign {unknown[0]!r}")
+    found = [SIGN_PATTERNS[x] for x in SIGNS if x in signs]  # fixed order, no duplicates
     story = {"fine_or_bill": "fine_by_qr", "asked_by_caller": "caller_pressure",
              "prize_or_investment": "prize_upfront", "online_seller": "online_prepay",
              "family_request": "family_impersonation"}.get(purpose)
     if story:
-        found.append(story)
+        if story not in found:
+            found.append(story)
     if purpose != "shop_here":
         balance = float(facts.get("balance") or 0)
         if balance > 0 and float(facts.get("amount") or 0) >= DRAIN_SHARE * balance:

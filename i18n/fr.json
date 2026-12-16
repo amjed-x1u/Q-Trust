@@ -1019,7 +1019,13 @@
     "pv.reveal_reason": "Pourquoi en avez-vous besoin ?",
     "pv.reveal_help": "Votre motif est écrit dans le journal des décisions, sans le solde lui-même.",
     "pv.reveal_go": "Afficher et journaliser",
-    "pv.reveal_need_reason": "Indiquez d'abord un motif."
+    "pv.reveal_need_reason": "Indiquez d'abord un motif.",
+    "scam.signs_q": "L'une de ces situations est-elle vraie ? (cochez tout ce qui s'applique)",
+    "scam.signs_help": "Laissez vide si rien ne s'applique. Un escroc peut vous dicter la réponse : répondez pour vous-même.",
+    "scam.s_on_call": "Quelqu'un est au téléphone ou en discussion avec moi en ce moment au sujet de ce paiement",
+    "scam.s_posing_official": "Quelqu'un a dit travailler pour Algérie Poste, une banque, la police ou un tribunal",
+    "scam.s_asked_code": "Quelqu'un m'a demandé un code, mon code PIN ou mon numéro de carte",
+    "scam.s_install_app": "Quelqu'un m'a envoyé un lien pour installer ou mettre à jour une application"
   },
   "scam": {
     "self_name": "Français",
@@ -1033,6 +1039,10 @@
     "drains_account": "Ce paiement prend la plus grande partie de l'argent de votre compte.",
     "unverified_payee": "Nous n'avons pas pu confirmer qui reçoit cet argent.",
     "new_receiver": "Le compte qui reçoit a été ouvert récemment. Les escrocs utilisent souvent des comptes neufs.",
-    "ack": "J'ai vérifié : ce n'est pas une arnaque et je veux payer."
+    "ack": "J'ai vérifié : ce n'est pas une arnaque et je veux payer.",
+    "live_coaching": "Quelqu'un vous guide en ce moment. Les escrocs restent en ligne pour vous empêcher de réfléchir. Raccrochez d'abord, puis décidez.",
+    "staff_impersonation": "Les vrais agents d'Algérie Poste ou de la banque ne vous demandent jamais de payer ou de déplacer de l'argent pour protéger votre compte. Appelez vous-même le numéro inscrit sur votre carte.",
+    "code_request": "Ne communiquez jamais votre code secret, votre numéro de carte ou un code à usage unique. Algérie Poste et les banques ne les demandent jamais. Quiconque les demande est un escroc.",
+    "fake_app": "Installez ou mettez à jour BaridiMob ou l'application de votre banque uniquement depuis Google Play ou l'App Store, jamais depuis un lien reçu."
   }
 }

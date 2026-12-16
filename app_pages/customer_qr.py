@@ -41,11 +41,13 @@ def scam_check(case, summary):
     st.markdown(f"**{t('scam.title')}**")
     purpose = st.selectbox(t("scam.question"), scam.PURPOSES, format_func=lambda p: t("scam.p_" + p),
                            key=f"scam_purpose_{case['ref']}")
+    signs = st.pills(t("scam.signs_q"), scam.SIGNS, selection_mode="multi", format_func=lambda x: t("scam.s_" + x),
+                     key=f"scam_signs_{case['ref']}", help=t("scam.signs_help")) or []
     merchant = registry.merchant(summary["merchant_id"]) if summary["merchant_id"] else None
     facts = {"amount": case["amount"], "balance": DEMO_PAYER_CONTEXT["payer_balance_dzd"],
              "payee_verified": summary["verified"],
              "receiver_account_age_days": ((merchant or {}).get("metadata") or {}).get("account_age_days")}
-    result = scam.assess(purpose, facts)
+    result = scam.assess(purpose, facts, signs)
     if result["level"] == "none":
         return False
     default_lang = lang if lang in WARNING_LANGS else "en"
@@ -69,7 +71,8 @@ def scam_check(case, summary):
     st.caption(t("scam.source", source=text["source"]))
     if result["level"] != "stop":
         return False
-    ack = st.checkbox(text["ack"], key=f"scam_ack_{case['ref']}_{purpose}")
+    # A new answer asks again: the tick belongs to the warning the payer saw.
+    ack = st.checkbox(text["ack"], key=f"scam_ack_{case['ref']}_{purpose}_{'-'.join(sorted(signs))}")
     return not ack
 
 

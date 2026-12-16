@@ -1019,7 +1019,13 @@
     "pv.reveal_reason": "Why do you need it?",
     "pv.reveal_help": "Your reason is written to the decision log, without the balance itself.",
     "pv.reveal_go": "Show and log",
-    "pv.reveal_need_reason": "Give a reason first."
+    "pv.reveal_need_reason": "Give a reason first.",
+    "scam.signs_q": "Is any of these true? (tick all that apply)",
+    "scam.signs_help": "Leave empty if none is true. A scammer may tell you how to answer: answer for yourself.",
+    "scam.s_on_call": "Someone is on the phone or chatting with me right now about this payment",
+    "scam.s_posing_official": "Someone said they work for Algérie Poste, a bank, the police or a court",
+    "scam.s_asked_code": "Someone asked me for a code, my PIN or my card number",
+    "scam.s_install_app": "Someone sent me a link to install or update an app"
   },
   "scam": {
     "self_name": "English",
@@ -1033,6 +1039,10 @@
     "drains_account": "This payment takes most of the money in your account.",
     "unverified_payee": "We could not confirm who receives this money.",
     "new_receiver": "The receiving account was opened recently. Scammers often use new accounts.",
-    "ack": "I have checked: this is not a scam, and I want to pay."
+    "ack": "I have checked: this is not a scam, and I want to pay.",
+    "live_coaching": "Someone is guiding you right now. Scammers stay on the line so you cannot stop and think. Hang up first, then decide.",
+    "staff_impersonation": "Real Algérie Poste or bank staff never ask you to pay or move money to protect your account. Call the number on your card yourself.",
+    "code_request": "Never share your secret code, card number or one-time code. Algérie Poste and the banks never ask for them. Anyone who does is a scammer.",
+    "fake_app": "Install or update BaridiMob or your bank app only from Google Play or the App Store, never from a link someone sent you."
   }
 }

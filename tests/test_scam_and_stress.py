@@ -104,6 +104,60 @@ def test_customer_page_locks_confirm_until_the_scam_warning_is_acknowledged():
     assert not at.exception
 
 
+
+# ------------------------------------------------------------------ warning signs (impersonation scams)
+@pytest.mark.parametrize("sign,pattern", list(scam.SIGN_PATTERNS.items()))
+def test_any_warning_sign_stops_even_when_shopping(sign, pattern):
+    out = scam.assess("shop_here", SAFE, [sign])
+    assert out == {"level": "stop", "patterns": [pattern]}
+
+
+def test_signs_come_first_in_a_fixed_order_without_duplicates():
+    out = scam.assess("asked_by_caller", SAFE, ["asked_code", "on_call", "asked_code"])
+    assert out["patterns"] == ["live_coaching", "code_request", "caller_pressure"]
+
+
+def test_no_sign_keeps_the_old_result():
+    for purpose in scam.PURPOSES:
+        assert scam.assess(purpose, SAFE, []) == scam.assess(purpose, SAFE)
+
+
+def test_unknown_sign_is_refused():
+    with pytest.raises(ValueError):
+        scam.assess("shop_here", SAFE, ["aliens"])
+
+
+@pytest.mark.parametrize("lang", scam.LANGS)
+def test_every_sign_text_is_translated(lang):
+    for pattern in scam.SIGN_PATTERNS.values():
+        assert scam.texts(lang)[pattern].strip()
+        if lang != "en":
+            assert scam.texts(lang)[pattern] != scam.texts("en")[pattern], (lang, pattern)
+
+
+def test_customer_page_stops_a_coached_shopper_until_acknowledged():
+    """The scammer said "choose shopping", but the payer ticks that someone asked for a code."""
+    from streamlit.testing.v1 import AppTest
+    from qtrust import config
+    from qtrust.qr.registry import MerchantRegistry
+    from qtrust.qr.static import issue_static
+    _, sticker = issue_static(MerchantRegistry(), "MER-DZ-0001")
+    at = AppTest.from_file(os.path.join(config.ROOT, "app_pages", "customer_qr.py"), default_timeout=180)
+    at.run()
+    at.text_area(key="cust_qr_text").set_value(sticker)
+    at.button(key="cust_check").click().run()
+    assert not at.button(key="cust_confirm").disabled
+    signs = [g for g in at.button_group if g.key and g.key.startswith("scam_signs_")][0]
+    signs.set_value(["asked_code"]).run()
+    assert at.button(key="cust_confirm").disabled
+    assert any("Never share your secret code" in m.value for m in at.markdown)
+    [c for c in at.checkbox if c.key and c.key.startswith("scam_ack_")][0].check().run()
+    assert not at.button(key="cust_confirm").disabled
+    signs = [g for g in at.button_group if g.key and g.key.startswith("scam_signs_")][0]
+    signs.set_value(["asked_code", "on_call"]).run()
+    assert at.button(key="cust_confirm").disabled  # a new sign asks again
+    assert not at.exception
+
 # ------------------------------------------------------------------ stress test
 def test_stress_patterns_run_through_the_engine_and_are_repeatable():
     spec = stress.PATTERNS["ato_drain"]
