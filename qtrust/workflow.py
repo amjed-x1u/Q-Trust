@@ -17,6 +17,9 @@ Status model
   AGENT_APPROVED   The decision agent released the payment (agent-in-control mode). An analyst can override.
   AGENT_BLOCKED    The decision agent held the payment (agent-in-control mode). An analyst can override.
                    An agent BLOCK is a hold, not a confirmed fraud: only an analyst confirms fraud.
+  AWAITING_CUSTOMER  A REVIEW case sent to the customer for confirmation ("was this you?") instead of an analyst.
+  CUSTOMER_CONFIRMED The customer confirmed the payment, so it is released. An analyst can still override.
+                   "Not me" or no answer sends the case back to OPEN for an analyst ("not me" goes first).
 
 Persistence: the Streamlit app keeps these objects in st.session_state. That state lasts only
 while the browser session runs. It is NOT permanent storage; the UI says so.
@@ -31,6 +34,8 @@ CONFIRMED_FRAUD = "CONFIRMED_FRAUD"
 LEGITIMATE = "LEGITIMATE"
 AGENT_APPROVED = "AGENT_APPROVED"
 AGENT_BLOCKED = "AGENT_BLOCKED"
+AWAITING_CUSTOMER = "AWAITING_CUSTOMER"
+CUSTOMER_CONFIRMED = "CUSTOMER_CONFIRMED"
 
 STATUS_LABELS = {
     OPEN: "Awaiting Initial Review",
@@ -39,6 +44,8 @@ STATUS_LABELS = {
     LEGITIMATE: "Legitimate",
     AGENT_APPROVED: "Approved by agent",
     AGENT_BLOCKED: "Blocked by agent (hold)",
+    AWAITING_CUSTOMER: "Waiting for the customer",
+    CUSTOMER_CONFIRMED: "Released: customer confirmed",
 }
 # Analyst Dispositions are the only way to leave OPEN or ESCALATED.
 ANALYST_ACTIONS = (CONFIRMED_FRAUD, LEGITIMATE, ESCALATED)
@@ -47,6 +54,9 @@ QUEUE_STATUSES = frozenset({OPEN, ESCALATED})
 AGENT_STATUSES = frozenset({AGENT_APPROVED, AGENT_BLOCKED})
 AGENT_MODES = ("human", "agent")  # human: agent recommends only; agent: agent's APPROVE/BLOCK is applied
 AGENT_DECISIONS = ("APPROVE", "REVIEW", "BLOCK")
+CUSTOMER_STATUSES = frozenset({AWAITING_CUSTOMER, CUSTOMER_CONFIRMED})
+CUSTOMER_ANSWERS = ("confirmed", "denied", "no_answer")
+REVIEW_MODES = ("analyst", "customer")  # who handles a REVIEW case first
 
 # Transition policy: current status -> statuses an analyst may move it to.
 # Final statuses have no outgoing transitions. Repeating the current status is not a transition.
@@ -58,6 +68,9 @@ TRANSITIONS = {
     # An analyst can always override an agent decision.
     AGENT_APPROVED: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
     AGENT_BLOCKED: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
+    # An analyst can act at any time, also while the customer has not answered or after a confirmation.
+    AWAITING_CUSTOMER: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
+    CUSTOMER_CONFIRMED: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
 }
 # What the agent itself may do in agent-in-control mode: only act on a case no human has touched yet.
 AGENT_TRANSITIONS = {OPEN: {"APPROVE": AGENT_APPROVED, "BLOCK": AGENT_BLOCKED}}
@@ -233,6 +246,8 @@ def record_agent_decision(store, ref, decision, rationale, source, mode):
     ts = utc_now_iso()
     current = case["status"]
     target = AGENT_TRANSITIONS.get(current, {}).get(decision) if mode == "agent" else None
+    if (case.get("customer") or {}).get("answer") == "denied":
+        target = None  # the customer said "not me": only an analyst decides this case
     applied = target is not None
     case["agent"] = {"decision": decision, "rationale": list(rationale), "source": source, "mode": mode,
                      "applied": applied, "timestamp_utc": ts}
@@ -246,6 +261,51 @@ def record_agent_decision(store, ref, decision, rationale, source, mode):
     return case
 
 
+def ask_customer(store, ref):
+    """Send a REVIEW case to the customer for confirmation instead of the analyst queue.
+
+    Only an OPEN case with model decision REVIEW that was never sent before can be sent. BLOCK cases always
+    go to an analyst. Raises InvalidTransition otherwise; nothing changes and nothing is logged.
+    """
+    case = get_case(store, ref)
+    if case["status"] != OPEN or case["decision"] != "REVIEW" or case.get("customer"):
+        raise InvalidTransition(f"Case {case['ref']} cannot be sent to the customer.")
+    ts = utc_now_iso()
+    case["customer"] = {"answer": None, "asked_utc": ts, "answered_utc": None}
+    case["status"], case["status_utc"] = AWAITING_CUSTOMER, ts
+    store["audit"].append(audit_entry(case, event="CUSTOMER_ASKED", ts=ts, from_status=OPEN,
+                                      to_status=AWAITING_CUSTOMER, reason="customer asked to confirm"))
+    return case
+
+
+def record_customer_answer(store, ref, answer):
+    """Record the customer's answer to a confirmation request.
+
+    confirmed  -> CUSTOMER_CONFIRMED (payment released; an analyst can still override).
+    denied     -> OPEN, first in the analyst queue ("not me" is a strong fraud signal, not a finding).
+    no_answer  -> OPEN, back to the analyst queue.
+    """
+    case = get_case(store, ref)
+    if answer not in CUSTOMER_ANSWERS:
+        raise InvalidAction(f"Unknown customer answer: {answer!r}.")
+    if case["status"] != AWAITING_CUSTOMER:
+        raise InvalidTransition(f"Case {case['ref']} is not waiting for the customer.")
+    ts = utc_now_iso()
+    target = CUSTOMER_CONFIRMED if answer == "confirmed" else OPEN
+    case["customer"].update(answer=answer, answered_utc=ts)
+    case["status"], case["status_utc"] = target, ts
+    event = {"confirmed": "CUSTOMER_CONFIRMED", "denied": "CUSTOMER_DENIED", "no_answer": "CUSTOMER_NO_ANSWER"}[answer]
+    store["audit"].append(audit_entry(case, event=event, ts=ts, from_status=AWAITING_CUSTOMER,
+                                      to_status=target, reason=f"customer answer: {answer}"))
+    return case
+
+
+def customer_cases(store):
+    """Cases with the customer (waiting or confirmed) that no analyst has overridden, newest first."""
+    items = [c for c in store["cases"].values() if c["status"] in CUSTOMER_STATUSES]
+    return sorted(items, key=lambda c: c["status_utc"] or "", reverse=True)
+
+
 def agent_decided(store):
     """Cases the agent decided in agent-in-control mode and no analyst has overridden yet, newest first."""
     items = [c for c in store["cases"].values() if c["status"] in AGENT_STATUSES]
@@ -253,13 +313,15 @@ def agent_decided(store):
 
 
 def queue(store, include_approved=False):
-    """Cases waiting for an analyst outcome (OPEN or ESCALATED), newest first.
+    """Cases waiting for an analyst outcome (OPEN or ESCALATED), newest first. A case whose customer said
+    "not me" comes before all others.
 
     APPROVE cases are excluded unless include_approved=True.
     """
     items = [c for c in store["cases"].values()
              if c["status"] in QUEUE_STATUSES and (include_approved or c["decision"] != "APPROVE")]
-    return sorted(items, key=lambda c: c["created_utc"], reverse=True)
+    items.sort(key=lambda c: c["created_utc"], reverse=True)
+    return sorted(items, key=lambda c: (c.get("customer") or {}).get("answer") != "denied")
 
 
 def summary(store):

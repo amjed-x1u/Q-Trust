@@ -29,6 +29,15 @@ DYNAMIC = (
     + [f"cat.{c}" for c in ("bakery", "cafe", "clothes", "electronics", "fuel", "grocery", "p2p", "pharmacy",
                             "restaurant", "telecom", "transport")]
     + [f"ev.{e}" for e in ("ASSESSED", "DISPOSITION", "ESCALATED", "AGENT_DECISION", "AGENT_RECOMMENDATION")]
+    + [f"wf.{c}" for c in ("AWAITING_CUSTOMER", "CUSTOMER_CONFIRMED")]
+    + [f"ev.{e}" for e in ("CUSTOMER_ASKED", "CUSTOMER_CONFIRMED", "CUSTOMER_DENIED", "CUSTOMER_NO_ANSWER")]
+    + [f"rq.{k}_{m}" for k in ("review", "review_help") for m in ("analyst", "customer")]
+    + [f"rq.{k}_{a}" for k in ("answer", "answered") for a in ("confirmed", "denied", "no_answer")]
+    + [f"chk.{g}" for g in ("genuine", "registered", "intended", "fresh", "risk", "skip")]
+    + [f"chk.{g}.{s}" for g in ("genuine", "registered", "intended", "fresh", "risk") for s in ("pass", "fail")]
+    + ["chk.risk.warn"] + [f"chk.state_{s}" for s in ("pass", "warn", "fail", "skip")]
+    + [f"cost.p_{p}_{m}" for p in ("current", "by_cost") for m in ("analyst", "customer")]
+    + [f"cost.read{i}" for i in range(1, 5)]
     + ["mdl.two_risk", "mdl.two_qr", "mdl.two_url"]
     + [f"mdl.lim{i}" for i in range(1, 6)]
 )

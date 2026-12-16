@@ -121,6 +121,20 @@ def build_scenario(name, registry, now, *, merchant_id="MER-DZ-0001", amount=850
     raise KeyError(name)
 
 
+def forged_sticker(registry, merchant_id, *, key_dir=DEFAULT_KEY_DIR, now=None):
+    """A fake sticker for the customer demo: a genuine sticker of `merchant_id` whose recipient account was
+    replaced by the attacker's after signing. It still shows the shop's name, which is what fools people."""
+    import base64
+    import json
+    from qtrust.qr.static import STATIC_PREFIX, encode_static
+
+    _, text = issue_static(registry, merchant_id, key_dir=key_dir, now=now)
+    body = text[len(STATIC_PREFIX):]
+    payload = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)).decode("utf-8"))
+    payload["rcv"] = ATTACKER_ACCOUNT
+    return encode_static(payload)
+
+
 def _ref():
     return "SIM" + secrets.token_hex(4).upper()
 

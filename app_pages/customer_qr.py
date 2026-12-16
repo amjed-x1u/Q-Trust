@@ -12,7 +12,8 @@ from qtrust.qr.registry import DEFAULT_KEY_DIR
 from qtrust.qr.payload import QRError
 from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr
 from qtrust.qr.static import issue_static
-from qtrust.qr.ui import customer_summary
+from qtrust.qr.scenarios import forged_sticker
+from qtrust.qr.ui import customer_summary, safety_checklist
 from ui.common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, t, ui_lang
 
 registry = get_qr_registry()
@@ -22,6 +23,10 @@ active = [m for m in registry.list_public() if m["status"] == "active"]
 ids = [m["merchant_id"] for m in active]
 names = {m["merchant_id"]: m["display_name"] for m in active}
 name_of = lambda mid: names.get(mid, mid)  # noqa: E731
+
+
+CHECK_ICONS = {"pass": ("check_circle", "green"), "warn": ("warning", "orange"),
+               "fail": ("cancel", "red"), "skip": ("remove_circle_outline", "gray")}
 
 
 def new_reference():
@@ -48,6 +53,12 @@ with st.expander(t("cust.demo_header")):
             st.success(t("cust.sticker_made", merchant=name_of(sticker_of)))
         except QRError as e:
             st.error(e.message)
+    # Attack demo: a sticker that shows this shop's name but pays another account (a "quishing" sticker).
+    if st.button(t("cust.make_fake"), key="cust_make_fake", icon=":material/gpp_maybe:"):
+        st.session_state["cust_qr_text"] = forged_sticker(registry, expected, key_dir=DEFAULT_KEY_DIR)
+        st.session_state.pop("cust_case", None)
+        st.session_state["cust_ref"] = new_reference()
+        st.warning(t("cust.fake_made", merchant=name_of(expected)), icon=":material/gpp_maybe:")
 
 qr_text = st.text_area(t("cust.qr_text"), key="cust_qr_text", height=80, max_chars=1200)
 upload = st.file_uploader(t("cust.upload"), type=["png", "jpg", "jpeg"], key="cust_upload")
@@ -96,6 +107,12 @@ if case:
             st.warning(summary["headline"], icon=":material/visibility:")
         else:
             st.error(summary["headline"], icon=":material/block:")
+        # Check before you pay: each check in plain words, so the payer sees WHY before any money moves.
+        st.markdown(f"**{t('chk.title')}**")
+        for row in safety_checklist(case["result"], lang):
+            icon, colour = CHECK_ICONS[row["status"]]
+            st.markdown(f":{colour}[:material/{icon}:] **{row['label']}** · {t('chk.state_' + row['status'])}")
+            st.caption(row["detail"])
         if summary["reasons"]:
             st.markdown(f"**{t('cust.why')}**")
             for reason in summary["reasons"]:

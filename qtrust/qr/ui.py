@@ -78,6 +78,39 @@ def customer_summary(result, registry, expected_id, lang="en", amount=None):
     }
 
 
+# "Check before you pay": the integrity checks grouped into four questions a payer understands, plus the
+# risk model's view. A group fails when any of its checks fails, passes when every check that ran passed.
+CHECKLIST_GROUPS = (
+    ("genuine", ("format", "key_known", "key_status", "signature")),
+    ("registered", ("merchant_known", "merchant_status", "recipient_match", "merchant_name_match")),
+    ("intended", ("beneficiary",)),
+    ("fresh", ("expiry", "replay", "payment_details")),
+)
+RISK_ROW_STATUS = {APPROVE: "pass", VERIFY: "warn", REVIEW: "warn", BLOCK: "fail"}
+
+
+def safety_checklist(result, lang="en"):
+    """Rows for the customer's checklist: id, status (pass, warn, fail, skip), label and one sentence.
+    Uses only the pipeline's own check results: it never decides anything by itself."""
+    status_of = {c["id"]: c["status"] for c in result["integrity"]["checks"]}
+    rows = []
+    for gid, ids in CHECKLIST_GROUPS:
+        found = [status_of[i] for i in ids if i in status_of]
+        if "fail" in found:
+            state = "fail"
+        elif "pass" in found:
+            state = "pass"  # every check that ran passed (a dynamic QR has no payment_details check, for one)
+        else:
+            state = "skip"
+        rows.append({"id": gid, "status": state})
+    risk = result.get("risk")
+    rows.append({"id": "risk", "status": RISK_ROW_STATUS.get(risk["decision"], "skip") if risk else "skip"})
+    for row in rows:
+        row["label"] = ui("chk." + row["id"], lang)
+        row["detail"] = ui("chk.skip", lang) if row["status"] == "skip" else ui(f"chk.{row['id']}.{row['status']}", lang)
+    return rows
+
+
 def analyst_checks(result, lang="en"):
     """Rows for the integrity table: translated check name and status, English detail."""
     rows = []

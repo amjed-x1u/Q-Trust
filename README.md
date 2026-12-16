@@ -35,6 +35,15 @@ Instant QR payments are fast, so fraud has little time to be stopped. The bank n
 Extra: a signed-QR layer (Ed25519 merchant signatures, replay protection, merchant registry) that can raise a
 payment to VERIFY or BLOCK when the QR itself is not genuine. It is in `qtrust/qr/`.
 
+Built for the hackathon on top of that:
+
+| Feature | What it does | Where |
+|---|---|---|
+| Check before you pay | The customer sees five plain checks (genuine QR, registered shop, the shop they chose, fresh code, payment pattern) before any money moves. A "fake sticker" button shows a quishing attack being stopped. | **Customer: pay with a QR code**, `qtrust/qr/ui.py` |
+| Ask the customer first | REVIEW cases can go to the customer ("was this you?") instead of an analyst. Yes releases the payment; "not me" puts the case first in the analyst queue. BLOCK always goes to an analyst. | **Analyst review queue**, `qtrust/workflow.py` |
+| Cost and thresholds | What each way of deciding costs in DZD (fraud lost, analyst time, held payments, messages), with thresholds chosen by cost on validation and costed on test. The app's own thresholds are not changed. | **Cost and thresholds**, `qtrust/costs.py` |
+| Decision agent | Recommends or decides APPROVE / REVIEW / BLOCK, with a human or the agent in control. | **Analyst review queue**, `qtrust/agent.py` |
+
 ## 3. How a payment is decided
 
 ```
@@ -161,6 +170,7 @@ qtrust/               the package
   history.py          payment history (SQLite, hashed IDs)    policy.py     thresholds and reasons
   xgb.py              pure-Python XGBoost walker              workflow.py   analyst queue and log
   agent.py            decision agent (rules or Claude)        simulation.py model simulation
+  costs.py            cost of a decision policy in DZD
   model_source.py     local model or Hugging Face copy        demo.py       hard-case scenarios
   i18n.py             EN / FR / AR text
   qr/                 signed QR payloads, registry, pipeline, decision combination

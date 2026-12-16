@@ -100,6 +100,43 @@ class XGBTreeModel:
         m = self.margin(x)
         return 1.0 / (1.0 + math.exp(-m))
 
+    def scores_batch(self, X):
+        """Scores for many rows at once (numpy), for evaluation pages. Same rules as score(): float32
+        comparisons, NaN follows default_left, leaf values summed tree by tree in the same order.
+        X: 2-D array-like, columns in self.feature_names order."""
+        import numpy as np  # numpy is only needed here; single-payment scoring stays pure Python
+
+        xs = np.asarray(X, dtype=np.float64).astype(np.float32)
+        rows = np.arange(xs.shape[0])
+        total = np.zeros(xs.shape[0], dtype=np.float64)
+        trees = getattr(self, "_np_trees", None)
+        if trees is None:
+            trees = []
+            for left, right, idx, cond, dleft, _w in self.trees:
+                n_nodes = np.arange(len(left))
+                is_leaf = np.asarray(left) == -1
+                # a leaf points to itself, so every row can take the same number of steps (the tree depth)
+                lft = np.where(is_leaf, n_nodes, left)
+                rgt = np.where(is_leaf, n_nodes, right)
+                depth, frontier, d = 0, [0], 0
+                while frontier:
+                    depth, d = d, d + 1
+                    frontier = [c for n in frontier if left[n] != -1 for c in (left[n], right[n])]
+                trees.append((lft, rgt, np.asarray(idx), np.asarray(cond, dtype=np.float32),
+                              np.asarray(dleft, dtype=bool), np.asarray(cond, dtype=np.float64), depth))
+            self._np_trees = trees
+        has_nan = bool(np.isnan(xs).any())
+        for lft, rgt, idx, cond32, dleft, leaf64, depth in trees:
+            node = np.zeros(xs.shape[0], dtype=np.int64)
+            for _ in range(depth):
+                v = xs[rows, idx[node]]
+                go_left = v < cond32[node]
+                if has_nan:
+                    go_left = np.where(np.isnan(v), dleft[node], go_left)
+                node = np.where(go_left, lft[node], rgt[node])
+            total += leaf64[node]
+        return 1.0 / (1.0 + np.exp(-(self.base_margin + total)))
+
     def contributions(self, x):
         """Per-feature contributions to the margin (Saabas path attribution), for explanations only.
 

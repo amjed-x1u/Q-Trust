@@ -7,9 +7,10 @@ import pandas as pd
 import streamlit as st
 
 from qtrust import agent
-from qtrust.workflow import (AGENT_STATUSES, CONFIRMED_FRAUD, ESCALATED, FINAL_STATUSES, LEGITIMATE, MAX_REASON_CHARS,
-                             OPEN, WorkflowError, agent_decided, append_decision_log, apply_disposition,
-                             can_transition, queue, record_agent_decision, summary)
+from qtrust.workflow import (AGENT_STATUSES, AWAITING_CUSTOMER, CONFIRMED_FRAUD, ESCALATED, FINAL_STATUSES,
+                             LEGITIMATE, MAX_REASON_CHARS, OPEN, WorkflowError, agent_decided, append_decision_log,
+                             apply_disposition, ask_customer, can_transition, customer_cases, queue,
+                             record_agent_decision, record_customer_answer, summary)
 from ui.common import decision_badge, fmt_dzd, fmt_score, init_state, t
 
 
@@ -40,6 +41,16 @@ with st.container(border=True):
     st.caption(t("rq.mode_help_" + mode))
     st.caption(t("rq.engine_" + agent.engine_name()))
 
+# ------------------------------------------------------------------ who handles REVIEW cases first
+with st.container(border=True):
+    st.markdown(f"**{t('rq.review_title')}**")
+    review_mode = st.segmented_control(t("rq.review_title"), options=["analyst", "customer"], default="analyst",
+                                       format_func=lambda m: t("rq.review_" + m), key="review_mode",
+                                       label_visibility="collapsed") or "analyst"
+    st.caption(t("rq.review_help_" + review_mode))
+    if review_mode == "customer":
+        st.caption(t("rq.review_limit"))
+
 if mode == "agent":
     # Agent in control: every open case without an agent-mode decision is decided now (a human-mode
     # recommendation is re-run in agent mode). REVIEW stays with a human and is not asked again.
@@ -52,6 +63,17 @@ if mode == "agent":
             st.session_state["queue_error"] = str(e)
     if pending:
         st.toast(t("rq.agent_auto_done", n=len(pending)), icon=":material/smart_toy:")
+if review_mode == "customer":
+    # REVIEW cases go to the customer first ("was this you?"); BLOCK cases always stay with an analyst.
+    to_ask = [c for c in queue(store) if c["status"] == OPEN and c["decision"] == "REVIEW" and not c.get("customer")]
+    for c in to_ask:
+        try:
+            ask_customer(store, c["ref"])
+            append_decision_log(store["audit"][-1])
+        except WorkflowError as e:
+            st.session_state["queue_error"] = str(e)
+    if to_ask:
+        st.toast(t("rq.customer_sent", n=len(to_ask)), icon=":material/smartphone:")
 s = summary(store)
 k1, k2, k3, k4 = st.columns(4)
 k1.metric(t("rq.k_flagged"), s["decisions"]["REVIEW"] + s["decisions"]["BLOCK"], border=True,
@@ -59,9 +81,13 @@ k1.metric(t("rq.k_flagged"), s["decisions"]["REVIEW"] + s["decisions"]["BLOCK"],
 k2.metric(t("rq.k_confirmed"), s["confirmed_fraud"], border=True, help=t("rq.k_confirmed_help"))
 k3.metric(t("rq.k_false"), s["legitimate"], border=True)
 k4.metric(t("rq.k_waiting"), s["open"] + s["escalated"], border=True)
+with_customer = s["statuses"].get(AWAITING_CUSTOMER, 0)
+if with_customer:
+    st.caption(t("rq.with_customer", n=with_customer))
 st.caption(t("rq.session_note"))
 
-open_cases = queue(store) + agent_decided(store)  # agent-decided cases stay open to a human override
+# agent-decided and customer cases stay open to a human override
+open_cases = queue(store) + agent_decided(store) + customer_cases(store)
 if not open_cases:
     st.info(t("rq.empty"), icon=":material/inbox:")
 else:
@@ -104,6 +130,30 @@ else:
             st.rerun()
         if current in AGENT_STATUSES:
             st.caption(t("rq.agent_override_note"))
+
+    # ------------------------------------------------------------------ the customer's confirmation
+    answer_state = case.get("customer")
+    if answer_state:
+        with st.container(border=True):
+            st.markdown(f"**{t('rq.customer_box_title')}**")
+            if current == AWAITING_CUSTOMER:
+                st.info(t("rq.phone_msg", amount=fmt_dzd(tx["amount"])), icon=":material/smartphone:")
+                st.caption(t("rq.phone_demo"))
+                p1, p2, p3 = st.columns(3)
+                for col, answer, icon in ((p1, "confirmed", ":material/thumb_up:"), (p2, "denied", ":material/thumb_down:"),
+                                          (p3, "no_answer", ":material/schedule:")):
+                    if col.button(t("rq.answer_" + answer), key=f"cust_{answer}_{ref}", icon=icon, width="stretch"):
+                        try:
+                            record_customer_answer(store, ref, answer)
+                            append_decision_log(store["audit"][-1])
+                        except WorkflowError as e:
+                            st.session_state["queue_error"] = str(e)
+                        st.rerun()
+            elif answer_state["answer"]:
+                shown = {"confirmed": st.success, "denied": st.error, "no_answer": st.warning}[answer_state["answer"]]
+                shown(t("rq.answered_" + answer_state["answer"]))
+            else:  # an analyst acted before the customer answered
+                st.caption(t("rq.answered_none"))
 
     st.markdown(f"**{t('rq.disposition')}**")
     reason = st.text_area(t("rq.reason"), key=f"reason_{ref}", max_chars=MAX_REASON_CHARS,
