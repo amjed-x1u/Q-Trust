@@ -1,4 +1,4 @@
-# Q-TRUST theme: dark security dashboard (Interface A). Colours mirror ui_theme.py TOKENS.
+# Q-TRUST theme: dark security dashboard (Interface A). Colours mirror ui/theme.py TOKENS.
 [server]
 headless = true
 runOnSave = true

@@ -13,7 +13,7 @@ from qtrust.qr.payload import QRError
 from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr
 from qtrust.qr.static import issue_static
 from qtrust.qr.ui import customer_summary
-from ui_common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, t, ui_lang
+from ui.common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, t, ui_lang
 
 registry = get_qr_registry()
 service = get_engine()

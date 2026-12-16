@@ -9,8 +9,8 @@ import streamlit as st
 
 from qtrust.i18n import text
 from qtrust.simulation import run
-from ui_common import DECISION_COLORS, fmt_dzd, init_state, pct, t, ui_lang
-from ui_theme import TOKENS
+from ui.common import DECISION_COLORS, fmt_dzd, init_state, pct, t, ui_lang
+from ui.theme import TOKENS
 
 init_state()
 

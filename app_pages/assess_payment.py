@@ -16,8 +16,8 @@ import streamlit as st
 
 from qtrust.engine import ValidationError
 from qtrust.workflow import append_decision_log, record_assessment
-from ui_common import get_engine, init_state, t
-from ui_components import render_decision_result
+from ui.common import get_engine, init_state, t
+from ui.components import render_decision_result
 
 init_state()
 engine = get_engine()

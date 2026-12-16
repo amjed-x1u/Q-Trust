@@ -149,17 +149,25 @@ thresholds it recomputes match `model/qrsim_xgb_meta.json` and that the serving 
 ```
 streamlit_app.py      web app entry point (navigation)
 app.py                Flask API (127.0.0.1 only)
-ui_common.py          shared UI helpers (theme, language, cached engine)
+run_streamlit.bat     Windows: create .venv, install, start the web app
+run_api.bat           Windows: start the Flask API
+requirements.txt      runtime packages; requirements-training.txt for training only
 app_pages/            one file per screen
+ui/                   shared UI code
+  common.py           theme, language, cached engine, formatting
+  components.py       reusable decision card        theme.py   colours and design tokens
 qtrust/               the package
   engine.py           validation, scoring, decisions          features.py   24 features
   history.py          payment history (SQLite, hashed IDs)    policy.py     thresholds and reasons
   xgb.py              pure-Python XGBoost walker              workflow.py   analyst queue and log
-  demo.py             hard-case scenarios                     i18n.py       EN / FR / AR text
+  agent.py            decision agent (rules or Claude)        simulation.py model simulation
+  model_source.py     local model or Hugging Face copy        demo.py       hard-case scenarios
+  i18n.py             EN / FR / AR text
   qr/                 signed QR payloads, registry, pipeline, decision combination
 model/                qrsim_xgb.json (model), qrsim_xgb_meta.json (features, thresholds, metrics)
 reports/qrsim/        evaluation.json and charts (generated)
-training/             data generator, feature code, training, evaluation, parity fixture
+training/             data generator, features, training, evaluation, metrics script, parity fixture
+tools/                QR evaluation script
 tests/                pytest suite and fixtures
 docs/                 data card and supporting documents
 i18n/                 en.json, fr.json, ar.json

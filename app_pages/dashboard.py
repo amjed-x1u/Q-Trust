@@ -13,8 +13,8 @@ from streamlit.errors import StreamlitPageNotFoundError
 
 from qtrust.i18n import text
 from qtrust.workflow import summary
-from ui_common import DECISION_COLORS, fmt_dzd, fmt_score, get_engine, init_state, load_evaluation, pct, t, ui_lang
-from ui_theme import TOKENS
+from ui.common import DECISION_COLORS, fmt_dzd, fmt_score, get_engine, init_state, load_evaluation, pct, t, ui_lang
+from ui.theme import TOKENS
 
 init_state()
 get_engine()  # the status in the top bar already reports a load failure; this keeps the page on the same engine

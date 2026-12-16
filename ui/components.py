@@ -11,8 +11,8 @@ import html
 import streamlit as st
 
 from qtrust.i18n import text
-from ui_common import t, ui_lang
-from ui_theme import DECISION_COLORS, TOKENS
+from ui.common import t, ui_lang
+from ui.theme import DECISION_COLORS, TOKENS
 
 
 def decision_pill(decision):

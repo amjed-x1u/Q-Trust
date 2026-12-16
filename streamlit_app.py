@@ -3,13 +3,13 @@
 Start:  streamlit run streamlit_app.py     (or double-click run_streamlit.bat on Windows)
 
 Scoring uses qtrust.engine.QRSimEngine, the same engine as the Flask API (app.py).
-Pages live in app_pages/. Shared helpers live in ui_common.py. The workflow lives in qtrust/workflow.py.
+Pages live in app_pages/. Shared helpers live in ui/common.py. The workflow lives in qtrust/workflow.py.
 The model is trained on SYNTHETIC data. APPROVE, REVIEW and BLOCK are recommendations for an analyst.
 """
 import streamlit as st
 
 import qtrust.i18n as qtrust_i18n
-from ui_common import direction_css, get_engine, init_state, t, theme_css, ui_lang
+from ui.common import direction_css, get_engine, init_state, t, theme_css, ui_lang
 
 st.set_page_config(page_title="Q-TRUST · QR payment risk", page_icon=":material/shield:",
                    layout="wide", initial_sidebar_state="auto")

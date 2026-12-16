@@ -12,7 +12,7 @@ from qtrust import config
 from qtrust import i18n as qtrust_i18n
 from qtrust.workflow import new_store
 
-import ui_theme as _theme
+from ui import theme as _theme
 
 REPORTS_QRSIM = os.path.join(config.REPORTS_DIR, "qrsim")
 EVALUATION_PATH = os.path.join(REPORTS_QRSIM, "evaluation.json")
@@ -23,7 +23,7 @@ TYPE_LABELS = {
 }
 
 # Colour is never the only signal: every badge also carries the decision word and an icon.
-DECISION_COLORS = dict(_theme.DECISION_COLORS)  # design tokens in ui_theme.py
+DECISION_COLORS = dict(_theme.DECISION_COLORS)  # design tokens in ui/theme.py
 
 LANG_OPTIONS = {"en": "English", "fr": "Français", "ar": "Arabic"}
 
@@ -126,5 +126,5 @@ def direction_css(lang):
 
 
 def theme_css():
-    """Dark security theme. The values live in ui_theme.py (design tokens)."""
+    """Dark security theme. The values live in ui/theme.py (design tokens)."""
     return _theme.theme_css()

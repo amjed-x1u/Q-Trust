@@ -14,7 +14,7 @@ import streamlit as st
 from qtrust.demo import hard_case
 from qtrust.engine import QRSimEngine
 from qtrust.history import HistoryStore
-from ui_common import decision_badge, fmt_score, init_state, t
+from ui.common import decision_badge, fmt_score, init_state, t
 
 init_state()
 st.title(t("hc.title"))

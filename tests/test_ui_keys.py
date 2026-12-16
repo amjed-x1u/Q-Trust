@@ -16,7 +16,7 @@ LANGS = ("en", "fr", "ar")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 # A complete literal key: the closing quote is followed by a comma or a parenthesis (not "+", which builds a prefix).
 LITERAL = re.compile(r"""\bt\(\s*(['"])([A-Za-z0-9_.]+)\1\s*[,)]""")
-PAGE_FILES = sorted(ROOT.glob("app_pages/*.py")) + [ROOT / "ui_components.py", ROOT / "ui_common.py",
+PAGE_FILES = sorted(ROOT.glob("app_pages/*.py")) + [ROOT / "ui" / "components.py", ROOT / "ui" / "common.py",
                                                     ROOT / "streamlit_app.py"]
 DYNAMIC = (
     [f"asm.ev{i}" for i in range(1, 7)]

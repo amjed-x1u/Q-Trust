@@ -2,7 +2,7 @@
 import streamlit as st
 
 from qtrust.i18n import text
-from ui_common import get_engine, init_state, t, ui_lang
+from ui.common import get_engine, init_state, t, ui_lang
 
 init_state()
 engine = get_engine()

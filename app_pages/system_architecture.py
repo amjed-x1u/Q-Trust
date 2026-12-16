@@ -1,7 +1,7 @@
 """System architecture: how a payment moves through the prototype, and where each part lives."""
 import streamlit as st
 
-from ui_common import init_state, t
+from ui.common import init_state, t
 
 init_state()
 st.title(t("arc.title"))

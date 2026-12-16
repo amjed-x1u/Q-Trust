@@ -1,6 +1,6 @@
 """Q-TRUST design tokens and the dark security theme (Interface A).
 
-One source of truth for colours, radii, spacing and type. ui_common.theme_css() and DECISION_COLORS read
+One source of truth for colours, radii, spacing and type. ui.common.theme_css() and DECISION_COLORS read
 from here, and .streamlit/config.toml mirrors the base colours. Change a value here, not on a page.
 
 Colour meaning: teal is the primary action colour. Red is used only for genuine security alerts (BLOCK,

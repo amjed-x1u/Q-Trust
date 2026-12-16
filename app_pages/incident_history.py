@@ -8,7 +8,7 @@ import streamlit as st
 
 from qtrust import config
 from qtrust.workflow import read_decision_log
-from ui_common import init_state, t
+from ui.common import init_state, t
 
 init_state()
 st.title(t("log.title"))

@@ -10,7 +10,7 @@ from qtrust import agent
 from qtrust.workflow import (AGENT_STATUSES, CONFIRMED_FRAUD, ESCALATED, FINAL_STATUSES, LEGITIMATE, MAX_REASON_CHARS,
                              OPEN, WorkflowError, agent_decided, append_decision_log, apply_disposition,
                              can_transition, queue, record_agent_decision, summary)
-from ui_common import decision_badge, fmt_dzd, fmt_score, init_state, t
+from ui.common import decision_badge, fmt_dzd, fmt_score, init_state, t
 
 
 def status_label(code):

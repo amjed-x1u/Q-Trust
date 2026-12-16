@@ -9,7 +9,7 @@ import pandas as pd
 import streamlit as st
 
 from qtrust import config
-from ui_common import get_engine, init_state, load_evaluation, pct, t
+from ui.common import get_engine, init_state, load_evaluation, pct, t
 
 init_state()
 engine = get_engine()

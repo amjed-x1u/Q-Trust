@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from qtrust.qr.ui import analyst_checks, merchant_from_registry
-from ui_common import decision_badge, fmt_dzd, get_qr_registry, get_ref_store, t, ui_lang
+from ui.common import decision_badge, fmt_dzd, get_qr_registry, get_ref_store, t, ui_lang
 
 st.title(t("an.title"))
 st.caption(t("an.caption"))

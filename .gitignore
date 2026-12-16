@@ -60,3 +60,5 @@ data/test_*.sqlite
 /app_pages/model_v3.py
 /app_pages/model_intelligence.py
 /app_pages/model_performance.py
+/MARKET_SOURCES.md
+/run_windows.bat

@@ -78,7 +78,7 @@ def test_arabic_is_right_to_left_and_others_are_not():
 
 
 def test_direction_css_only_for_arabic():
-    from ui_common import direction_css
+    from ui.common import direction_css
     assert "direction: rtl" in direction_css("ar")
     assert direction_css("en") == "" and direction_css("fr") == ""
 

@@ -20,7 +20,7 @@ from qtrust.qr.scenarios import SCENARIOS, run_scenario
 from qtrust.qr.static import DEFAULT_STATIC_TTL_SECONDS, issue_static
 from qtrust.qr.image import MAX_IMAGE_BYTES
 from qtrust.qr.replay import ReplayStore
-from ui_common import get_engine, fmt_dzd
+from ui.common import get_engine, fmt_dzd
 
 BADGE = {"APPROVE": ":green[**APPROVE**]", "VERIFY": ":orange[**VERIFY**]",
          "REVIEW": ":orange[**REVIEW**]", "BLOCK": ":red[**BLOCK**]"}

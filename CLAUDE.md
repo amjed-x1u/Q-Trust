@@ -30,7 +30,7 @@ State at release 1.4.0: 539 passed, 6 skipped in each mode. Do not finish a task
 - `qtrust_i18n.py` + `i18n/{en,fr,ar}.json`: explanation wording. Language never changes a decision.
 - QR layer: `qr_payload.py`, `qr_crypto.py` (Ed25519), `qr_integrity.py` (9 checks), `qr_decision.py`
   (APPROVE < VERIFY < REVIEW < HOLD), `qr_pipeline.py`, `merchant_registry.py`, `qr_api.py`.
-- UI: `streamlit_app.py`, `app_pages/`, `ui_common.py`, workflow in `qtrust_workflow.py`.
+- UI: `streamlit_app.py`, `app_pages/`, `ui/` (common, components, theme), workflow in `qtrust/workflow.py`.
 - Details: `docs/ENGINE_V3.md`, `docs/RELEASE_NOTES_1.4.0.md`, `docs/ARCHITECTURE.md`.
 
 ## Hard rules
