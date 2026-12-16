@@ -10,7 +10,7 @@ import time
 
 import streamlit as st
 
-from qtrust import agent, community, limits, scam
+from qtrust import agent, community, limits, scam, velocity
 from qtrust.qr.registry import DEFAULT_KEY_DIR
 from qtrust.qr.payload import QRError
 from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr
@@ -161,8 +161,13 @@ if st.button(t("cust.check"), type="primary", icon=":material/verified_user:", k
                "payment_ref": st.session_state["cust_ref"]}
     source = {"text": qr_text.strip() or None, "image": upload.getvalue() if upload is not None else None}
     result = None
+    allowed, wait = velocity.allow(st.session_state.setdefault("cust_check_times", []), time.time())
+    if not allowed:  # many checks in a short time: someone may be testing codes or amounts
+        st.error(t("sec.too_many", minutes=max(1, round(wait / 60))), icon=":material/speed:")
     try:
-        if source["image"] is not None:
+        if not allowed:
+            pass
+        elif source["image"] is not None:
             result = assess_qr(service, registry, image_bytes=source["image"], **payment)
         elif source["text"] is not None:
             result = assess_qr(service, registry, text=source["text"], **payment)

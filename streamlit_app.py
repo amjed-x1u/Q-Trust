@@ -71,6 +71,7 @@ admin_pages = {
         st.Page("app_pages/analyst_qr.py", title=t("nav.analyst_qr"), icon=":material/manage_search:"),
         st.Page("app_pages/incident_history.py", title=t("nav.decision_log"), icon=":material/history:"),
         st.Page("app_pages/privacy.py", title=t("nav.privacy"), icon=":material/shield_person:"),
+        st.Page("app_pages/security_center.py", title=t("nav.security_center"), icon=":material/security:"),
     ],
     t("nav.intelligence"): [
         st.Page("app_pages/model_qrsim.py", title=t("nav.model"), icon=":material/model_training:"),

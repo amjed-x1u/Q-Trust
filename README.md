@@ -135,6 +135,21 @@ The first start creates `.venv` and installs `requirements.txt`. Pages:
 The sidebar has a **presentation mode** (larger numbers, fewer technical panels) and an explanation language
 (English, French, Arabic). The language changes text only, never the decision.
 
+### Security center
+
+The **Security center** page (Bank admin) is one checklist of what protects Q-Trust and what still uses demo
+settings. It changes nothing; it only reads settings and files.
+
+- **Tamper-evident decision log.** Every line carries `chain_prev` and `chain`, an HMAC-SHA256 of the line and
+  the previous chain value. Changing, deleting, inserting or reordering a line breaks the chain; "Check now"
+  names the first broken line. Set `QTRUST_AUDIT_KEY` to a secret kept apart from the log (the demo key is
+  public). Lines written before this version are accepted as "legacy".
+- **Speed limit on QR checks.** At most 20 checks in 10 minutes per customer session (ASSUMPTION), against
+  someone testing many codes or amounts.
+- **Checks listed:** demo secrets still in use (`QTRUST_AUDIT_KEY`, `QTRUST_HISTORY_SALT`,
+  `QTRUST_CONSORTIUM_KEY`), signing keys and data files excluded from git, sign-in, XSRF protection, hidden error
+  details, and the Flask API, which has no login: keep it on 127.0.0.1 behind the bank's gateway.
+
 ### Customer privacy
 
 Built with Algeria's personal-data law in mind (Law 18-07 of 2018, amended by Law 25-11 of July 2025). This is

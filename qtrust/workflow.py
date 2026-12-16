@@ -386,16 +386,12 @@ def append_decision_log(entry, path=None):
     """Append one audit entry as a JSON line to the decision log (data/decision_log.jsonl by default).
 
     The entry has no amounts, balances or identifiers (see audit_entry). The log is append-only: this
-    function never rewrites or deletes lines.
+    function never rewrites or deletes lines. Each line is chained to the one before (qtrust/audit.py), so an
+    edit or a deletion is detected by audit.verify().
     """
-    import json
-    import os
-    from qtrust import config
+    from qtrust import audit
 
-    path = path or config.DECISION_LOG_PATH
-    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    with open(path, "a", encoding="utf-8") as f:
-        f.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+    audit.append(entry, path)
 
 
 def read_decision_log(path=None, limit=500):

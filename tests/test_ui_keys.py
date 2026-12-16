@@ -46,6 +46,9 @@ DYNAMIC = (
     + [f"rq.away_action_{a}" for a in ("approved", "held", "held_over_limit", "asked_customer", "left_for_analyst")]
     + [f"rq.recheck_done_{r}" for r in ("agreed", "overridden")]
     + [f"ev.{e}" for e in ("CUSTOMER_ASKED", "CUSTOMER_CONFIRMED", "CUSTOMER_DENIED", "CUSTOMER_NO_ANSWER")]
+    + [f"ev.{e}" for e in ("AGENT_AWAY_DECISION", "AWAY_RECHECK_AGREED", "HOLD_EXPIRED", "PERSONAL_DATA_REVEALED",
+                           "HISTORY_PURGED", "CUSTOMER_ERASED", "COMMUNITY_REPORTS_CONFIRMED",
+                           "COMMUNITY_REPORTS_DISMISSED")]
     + [f"rq.{k}_{m}" for k in ("review", "review_help") for m in ("analyst", "customer")]
     + [f"rq.{k}_{a}" for k in ("answer", "answered") for a in ("confirmed", "denied", "no_answer")]
     + [f"chk.{g}" for g in ("genuine", "registered", "intended", "fresh", "risk", "skip")]
@@ -59,6 +62,15 @@ DYNAMIC = (
     + [f"rep.r_{r}" for r in ("asked_code", "posing_official", "swapped_sticker", "wrong_name", "fake_fine", "other")]
     + [f"rep.status_{x}" for x in ("open", "confirmed", "dismissed")] + ["rep.sent", "rep.already"]
     + [f"rep.mark_{x}" for x in ("confirmed", "dismissed")] + [f"lim.saved_{x}" for x in ("applied", "pending")]
+    + [f"sec.{c}" for c in ("audit_chain", "audit_key", "history_salt", "consortium_key", "signing_keys", "data_files",
+                            "signin", "api_auth", "qr_speed", "xsrf", "error_details")]
+    + [f"sec.{c}.{s}" for c, ss in (("audit_chain", "pf"), ("audit_key", "pw"), ("history_salt", "pw"),
+                                      ("consortium_key", "pw"), ("signing_keys", "pf"), ("data_files", "pf"),
+                                      ("signin", "pw"), ("api_auth", "w"), ("qr_speed", "p"), ("xsrf", "pf"),
+                                      ("error_details", "pw"))
+       for s in [{"p": "pass", "w": "warn", "f": "fail"}[x] for x in ss]]
+    + [f"sec.state_{s}" for s in ("pass", "warn", "fail")]
+    + [f"sec.reason_{r}" for r in ("altered", "broken_link", "unchained", "not_json")]
     + [f"stress.{k}_{n}" for k in ("p", "d") for n in ("control_shopping", "ato_drain", "aged_mule", "fake_fine",
                                                        "registered_mule_shop", "slow_drip", "night_card_testing")]
     + [f"stress.c_device_{v}" for v in ("usual", "new")] + [f"stress.c_type_{v}" for v in ("shop", "p2p")]
