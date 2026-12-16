@@ -1,47 +1,47 @@
 """System architecture: how a payment moves through the prototype, and where each part lives."""
 import streamlit as st
 
-st.title("System architecture")
-st.caption("From the QR code to the analyst's decision log. Each box is a file in this project.")
+from ui_common import init_state, t
 
-st.markdown("### Flow of one payment")
-st.graphviz_chart("""
-digraph G {
-  rankdir=LR; node [shape=box, style="rounded,filled", fillcolor="#111A2E", fontcolor="#E8EEF9", color="#4F7CFF"];
-  edge [color="#8EA0C8"];
-  qr [label="QR code or payment form"];
-  integrity [label="QR integrity\\nqtrust/qr/integrity.py"];
-  feat [label="24 features\\nqtrust/features.py"];
-  hist [label="Payment history\\nqtrust/history.py (SQLite)"];
-  model [label="QR-Sim XGBoost\\nqtrust/xgb.py + model/"];
-  policy [label="Two thresholds\\nqtrust/policy.py"];
-  combine [label="Combined recommendation\\nqtrust/qr/decision.py"];
-  queue [label="Analyst queue\\nqtrust/workflow.py"];
-  log [label="Decision log\\ndata/decision_log.jsonl"];
+init_state()
+st.title(t("arc.title"))
+st.caption(t("arc.caption"))
+
+st.markdown(f"### {t('arc.sec_flow')}")
+st.graphviz_chart(f"""
+digraph G {{
+  rankdir=LR; node [shape=box, style="rounded,filled", fillcolor="#111C2E", fontcolor="#F8FAFC", color="#14B8A6"];
+  edge [color="#94A3B8"];
+  qr [label="{t('arc.n_qr')}"];
+  integrity [label="{t('arc.n_integrity')}\\nqtrust/qr/integrity.py"];
+  feat [label="{t('arc.n_feat')}\\nqtrust/features.py"];
+  hist [label="{t('arc.n_hist')}\\nqtrust/history.py (SQLite)"];
+  model [label="{t('arc.n_model')}\\nqtrust/xgb.py + model/"];
+  policy [label="{t('arc.n_policy')}\\nqtrust/policy.py"];
+  combine [label="{t('arc.n_combine')}\\nqtrust/qr/decision.py"];
+  queue [label="{t('arc.n_queue')}\\nqtrust/workflow.py"];
+  log [label="{t('arc.n_log')}\\ndata/decision_log.jsonl"];
   qr -> integrity -> combine;
   qr -> feat; hist -> feat -> model -> policy -> combine;
   combine -> queue -> log;
-}
+}}
 """)
 
-st.markdown("### Components")
+st.markdown(f"### {t('arc.sec_components')}")
 st.markdown(
-    "| Part | File | What it does |\n"
+    f"| {t('arc.col_part')} | {t('arc.col_file')} | {t('arc.col_what')} |\n"
     "|---|---|---|\n"
-    "| Risk engine | `qtrust/engine.py` | Validates the payment, scores it, returns APPROVE, REVIEW or BLOCK with reasons |\n"
-    "| Features | `qtrust/features.py` | Builds the 24 pre-transaction features, the same definitions as training |\n"
-    "| History | `qtrust/history.py` | Earlier payments only, salted hashes of identifiers, written after acceptance |\n"
-    "| Model | `qtrust/xgb.py`, `model/qrsim_xgb.json` | Pure-Python XGBoost walker, no xgboost library needed at runtime |\n"
-    "| Policy | `qtrust/policy.py` | Two thresholds and plain-language reasons |\n"
-    "| QR layer | `qtrust/qr/` | Signed QR payloads (Ed25519), merchant registry, replay protection, integrity checks |\n"
-    "| Analyst workflow | `qtrust/workflow.py` | Queue, dispositions, audit entries, append-only decision log |\n"
-    "| Evaluation | `training/evaluate_qrsim.py` | Reproduces the test metrics, C1 counts and charts in `reports/qrsim/` |\n"
-    "| Training data | `training/generate_qrsim_dz.py` | Generates QR-Sim DZ, a synthetic dataset (seed 2026) |\n"
-    "| Web API | `app.py` | Flask: `/api/assess`, `/api/commit`, `/api/model-info`, QR endpoints (127.0.0.1 only) |\n"
-    "| Web app | `streamlit_app.py`, `app_pages/` | The screens for the bank, the customer and the analyst |\n")
+    f"| {t('arc.p_engine')} | `qtrust/engine.py` | {t('arc.w_engine')} |\n"
+    f"| {t('arc.p_features')} | `qtrust/features.py` | {t('arc.w_features')} |\n"
+    f"| {t('arc.p_history')} | `qtrust/history.py` | {t('arc.w_history')} |\n"
+    f"| {t('arc.p_model')} | `qtrust/xgb.py`, `model/qrsim_xgb.json` | {t('arc.w_model')} |\n"
+    f"| {t('arc.p_policy')} | `qtrust/policy.py` | {t('arc.w_policy')} |\n"
+    f"| {t('arc.p_qr')} | `qtrust/qr/` | {t('arc.w_qr')} |\n"
+    f"| {t('arc.p_workflow')} | `qtrust/workflow.py` | {t('arc.w_workflow')} |\n"
+    f"| {t('arc.p_eval')} | `training/evaluate_qrsim.py` | {t('arc.w_eval')} |\n"
+    f"| {t('arc.p_data')} | `training/generate_qrsim_dz.py` | {t('arc.w_data')} |\n"
+    f"| {t('arc.p_api')} | `app.py` | {t('arc.w_api')} |\n"
+    f"| {t('arc.p_web')} | `streamlit_app.py`, `app_pages/` | {t('arc.w_web')} |\n")
 
-st.markdown("### Decision rules")
-st.markdown("- The risk score is compared with two thresholds chosen on the validation window only.\n"
-            "- A QR that fails an integrity check can raise the recommendation to VERIFY or BLOCK, never lower it.\n"
-            "- The final response is the highest of the QR and risk recommendations.\n"
-            "- Nothing is moved, blocked or confirmed as fraud by the system. Only an analyst disposition records an outcome.")
+st.markdown(f"### {t('arc.sec_rules')}")
+st.markdown("\n".join("- " + t(key) for key in ("arc.r1", "arc.r2", "arc.r3", "arc.r4")))

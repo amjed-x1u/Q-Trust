@@ -69,6 +69,7 @@ if st.button(t("cust.check"), type="primary", icon=":material/verified_user:", k
     except QRError as e:
         st.error(e.message)
     if result is not None:
+        st.session_state["qr_checks"] = st.session_state.get("qr_checks", 0) + 1
         st.session_state["cust_case"] = {"result": result, "expected": expected, "amount": amount,
                                          "ref": st.session_state["cust_ref"], "stage": "checked",
                                          "source": source}

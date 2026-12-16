@@ -49,7 +49,7 @@ def show_result(result):
 
     integrity = result["integrity"]
     st.markdown(f"**QR integrity: {integrity['level']}** · QR type: {result['input'].get('qr_type', 'dynamic')}")
-    rows = [{"Check": c["label"], "Result": {"pass": "Pass", "fail": "Fail", "skipped": "Not run"}[c["status"]],
+    rows = [{"Check": c["label"], "Result": {"pass": "Pass", "fail": "Fail", "skipped": "Not available"}[c["status"]],
              "Code": c["code"] or "", "Detail": c["message"]} for c in integrity["checks"]]
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 

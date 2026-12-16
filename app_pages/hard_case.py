@@ -14,44 +14,40 @@ import streamlit as st
 from qtrust.demo import hard_case
 from qtrust.engine import QRSimEngine
 from qtrust.history import HistoryStore
-from ui_common import decision_badge, fmt_score, get_engine, init_state
+from ui_common import decision_badge, fmt_score, init_state, t
 
 init_state()
-st.title("Hard case: a burst of small payments from a new device")
-st.caption("Synthetic, fictional identifiers. The point is the analyst's view of a borderline case, not a verdict.")
+st.title(t("hc.title"))
+st.caption(t("hc.caption"))
 
 col_a, col_b = st.columns(2)
-scenario_runs = {}
-for label, code, col in (("Scenario A: clear case", "A", col_a), ("Scenario B: hard case", "B", col_b)):
+for code, col in (("A", col_a), ("B", col_b)):
     with col:
         with st.container(border=True):
-            st.subheader(label)
-            st.write("A: new phone, new unregistered receiver with an unsigned QR, six payments in twelve minutes."
-                     if code == "A" else
-                     "B: the same burst from the new phone, to a registered signed shop the payer has paid for "
-                     "thirty days.")
-            if st.button(f"Run scenario {code}", key=f"run_{code}", type="primary",
+            st.subheader(t("hc.scenario_" + code))
+            st.write(t("hc.desc_" + code))
+            if st.button(t("hc.run", code=code), key=f"run_{code}", type="primary",
                          icon=":material/play_arrow:"):
                 st.session_state[f"hard_{code}"] = hard_case(QRSimEngine(history=HistoryStore(":memory:")), code)
             runs = st.session_state.get(f"hard_{code}")
             if runs:
-                rows = [{"payment": r["n"], "amount (DZD)": r["amount_dzd"], "decision": r["decision"],
-                         "risk score": round(r["risk_score"], 4)} for r in runs]
+                rows = [{t("hc.col_payment"): r["n"], t("hc.col_amount"): r["amount_dzd"],
+                         t("hc.col_decision"): r["decision"], t("hc.col_score"): round(r["risk_score"], 4)}
+                        for r in runs]
                 st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-                st.bar_chart(pd.DataFrame({"risk score": [r["risk_score"] for r in runs]},
+                st.bar_chart(pd.DataFrame({t("hc.col_score"): [r["risk_score"] for r in runs]},
                                           index=[f"#{r['n']}" for r in runs]), height=180)
                 blocked = sum(1 for r in runs if r["decision"] == "BLOCK")
-                st.markdown(f"**{blocked} of {len(runs)} payments recommended for BLOCK.**")
+                st.markdown(f"**{t('hc.blocked_count', blocked=blocked, total=len(runs))}**")
 
 for code in ("A", "B"):
     runs = st.session_state.get(f"hard_{code}")
     if runs:
-        st.subheader(f"Reasons, scenario {code}, payment 1 and payment {len(runs)}")
+        st.subheader(t("hc.reasons_title", code=code, last=len(runs)))
         for r in (runs[0], runs[-1]):
-            st.markdown(f"**Payment {r['n']}** · {decision_badge(r['decision'])} · risk {fmt_score(r['risk_score'])}")
+            st.markdown(f"**{t('hc.payment')} {r['n']}** · {decision_badge(r['decision'])} · "
+                        f"{t('hc.risk')} {fmt_score(r['risk_score'])}")
             for reason in r["reasons"]:
                 st.write("- " + reason)
 
-st.info("Scenario B shows the trade-off: a burst is a signal, and a registered signed shop with a long history "
-        "is a counter-signal. The thresholds were chosen on validation data, so the model can miss a burst like "
-        "this one. Reviewing borderline cases is what the analyst queue is for.", icon=":material/info:")
+st.info(t("hc.tradeoff"), icon=":material/info:")

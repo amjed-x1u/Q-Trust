@@ -39,10 +39,17 @@ def text(key, lang="en", **values):
 
 
 def ui(key, lang="en", **values):
-    """Interface string from the 'ui' section. Unknown language falls back to English; unknown key raises KeyError."""
+    """Interface string from the 'ui' section.
+
+    Missing in this language: English. Missing in English too: the key itself, so a page never crashes on a
+    missing translation (the test suite checks that no key is missing).
+    """
     table = bundle(lang).get("ui", {})
-    template = table.get(key) or bundle("en")["ui"][key]
-    return template.format(**values)
+    template = table.get(key) or bundle("en").get("ui", {}).get(key) or key
+    try:
+        return template.format(**values)
+    except (KeyError, IndexError, ValueError):
+        return template
 
 
 def direction(lang):

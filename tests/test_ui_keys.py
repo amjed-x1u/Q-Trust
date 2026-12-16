@@ -1,0 +1,72 @@
+"""Every interface string the pages use exists in English, French and Arabic (Phase H).
+
+Literal keys are found by scanning the page files. Keys built at run time (a status code or a scenario letter
+added to a prefix) are listed by hand below, so the test still checks them.
+"""
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from qtrust.i18n import ui
+
+ROOT = Path(__file__).resolve().parents[1]
+LANGS = ("en", "fr", "ar")
+PLACEHOLDER = re.compile(r"\{(\w+)\}")
+# A complete literal key: the closing quote is followed by a comma or a parenthesis (not "+", which builds a prefix).
+LITERAL = re.compile(r"""\bt\(\s*(['"])([A-Za-z0-9_.]+)\1\s*[,)]""")
+PAGE_FILES = sorted(ROOT.glob("app_pages/*.py")) + [ROOT / "ui_components.py", ROOT / "ui_common.py",
+                                                    ROOT / "streamlit_app.py"]
+DYNAMIC = (
+    [f"asm.ev{i}" for i in range(1, 7)]
+    + [f"res.word.{d}" for d in ("APPROVE", "VERIFY", "REVIEW", "BLOCK")]
+    + [f"wf.{c}" for c in ("OPEN", "ESCALATED", "CONFIRMED_FRAUD", "LEGITIMATE")]
+    + [f"hc.scenario_{c}" for c in "AB"]
+    + [f"hc.desc_{c}" for c in "AB"]
+    + [f"cat.{c}" for c in ("bakery", "cafe", "clothes", "electronics", "fuel", "grocery", "p2p", "pharmacy",
+                            "restaurant", "telecom", "transport")]
+    + [f"ev.{e}" for e in ("ASSESSED", "DISPOSITION", "ESCALATED")]
+    + ["mdl.two_risk", "mdl.two_qr", "mdl.two_url"]
+    + [f"mdl.lim{i}" for i in range(1, 6)]
+)
+
+
+def _bundle(lang):
+    return json.loads((ROOT / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))["ui"]
+
+
+def _literal_keys():
+    keys = set()
+    for path in PAGE_FILES:
+        keys.update(m.group(2) for m in LITERAL.finditer(path.read_text(encoding="utf-8")))
+    return keys
+
+
+def test_literal_keys_are_in_every_language():
+    used = _literal_keys()
+    assert used, "no interface keys found: the scan is broken"
+    for lang in LANGS:
+        table = _bundle(lang)
+        missing = sorted(k for k in used if k not in table)
+        assert not missing, f"{lang} is missing: {missing}"
+
+
+@pytest.mark.parametrize("key", DYNAMIC)
+def test_run_time_keys_are_in_every_language(key):
+    for lang in LANGS:
+        assert key in _bundle(lang), f"{lang} is missing {key}"
+
+
+def test_placeholders_match_across_languages():
+    english = _bundle("en")
+    for lang in ("fr", "ar"):
+        table = _bundle(lang)
+        for key, template in english.items():
+            if key in table:
+                assert set(PLACEHOLDER.findall(template)) == set(PLACEHOLDER.findall(table[key])), (lang, key)
+
+
+def test_unknown_key_falls_back_to_the_key_not_an_error():
+    assert ui("this.key.does.not.exist", "fr") == "this.key.does.not.exist"
+    assert ui("this.key.does.not.exist", "ar") == "this.key.does.not.exist"

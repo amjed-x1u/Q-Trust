@@ -1,63 +1,153 @@
-"""Dashboard: what the system flagged, what an analyst confirmed, and how well the model did on test data.
+"""Dashboard: what this session flagged, what an analyst confirmed, and how well the model did on test data.
 
 Counts kept apart (C1): flagged for review or block (a candidate caught by the system) is not the same as
-fraud confirmed after human review. The model metrics come from the synthetic test window.
+fraud confirmed after human review. Every number comes from this browser session or from the evaluation
+report. Nothing is invented: an empty session shows an empty state, not sample data.
 """
 import datetime as dt
 
+import altair as alt
 import pandas as pd
 import streamlit as st
+from streamlit.errors import StreamlitPageNotFoundError
 
+from qtrust.i18n import text
 from qtrust.workflow import summary
-from qtrust import config
-from ui_common import get_engine, init_state, load_evaluation, pct
+from ui_common import DECISION_COLORS, fmt_dzd, fmt_score, get_engine, init_state, load_evaluation, pct, t, ui_lang
+from ui_theme import TOKENS
 
 init_state()
-engine = get_engine()
+get_engine()  # the status in the top bar already reports a load failure; this keeps the page on the same engine
 ev = load_evaluation()
 store = st.session_state["store"]
 s = summary(store)
-flagged_session = s["decisions"]["REVIEW"] + s["decisions"]["BLOCK"]
+decisions = s["decisions"]
+flagged_session = decisions.get("REVIEW", 0) + decisions.get("BLOCK", 0)
+qr_checks = st.session_state.get("qr_checks", 0)
 
+
+def _action_link(page, label, icon):
+    """In-app link that keeps the session (a plain href would reload the page and clear this session's cases).
+    Streamlit only links to pages registered in streamlit_app.py; when this file runs on its own, say so."""
+    try:
+        st.page_link(page, label=label, icon=icon, width="content")
+    except StreamlitPageNotFoundError:
+        st.caption(t("dash.link_unavailable", label=label))
+
+
+# Welcome
 st.markdown(
     f"""<div class="q-hero">
       <div class="q-kicker">{dt.datetime.now().strftime('%A %d %B %Y')}</div>
-      <div class="q-name">Q-TRUST · instant QR payment risk</div>
-      <div class="q-sub">Approve the low-risk payments, send the doubtful ones to an analyst, hold the high-risk
-      ones until they are checked. The model is trained on synthetic Algerian QR payments.</div>
-      <span class="q-pill">Synthetic training data</span> <span class="q-pill">Recommendations only</span>
+      <div class="q-name">{t('dash.title')}</div>
+      <div class="q-sub">{t('dash.subtitle')}</div>
+      <span class="q-pill">{t('dash.pill_synthetic')}</span> <span class="q-pill">{t('dash.pill_recs')}</span>
     </div>""", unsafe_allow_html=True)
 
 st.write("")
-k1, k2, k3, k4 = st.columns(4)
-k1.metric("Payments assessed", s["total"], help="This browser session.", border=True)
-k2.metric("Flagged for review or block", flagged_session,
-          help="Candidate cases caught by the system. Not a confirmed fraud.", border=True)
-k3.metric("Confirmed fraud (analyst)", s["confirmed_fraud"], help="Only an analyst disposition counts.", border=True)
-k4.metric("False alarms (analyst)", s["legitimate"], help="Flagged, then judged legitimate by an analyst.", border=True)
+a1, a2, _sp = st.columns([2, 2, 4], vertical_alignment="center")
+with a1:
+    _action_link("app_pages/assess_payment.py", t("dash.analyze"), ":material/analytics:")
+with a2:
+    _action_link("app_pages/customer_qr.py", t("dash.scan"), ":material/qr_code_scanner:")
 
-st.subheader("Model on the test window (synthetic data)")
+# KPI cards: values from this session only
+st.write("")
+k1, k2, k3, k4 = st.columns(4)
+k1.metric(t("dash.kpi_total"), s["total"], help=t("dash.kpi_total_help"), border=True)
+k2.metric(t("dash.kpi_approved"), decisions.get("APPROVE", 0), help=t("dash.kpi_approved_help"), border=True)
+k3.metric(t("dash.kpi_flagged"), flagged_session, help=t("dash.kpi_flagged_help"), border=True)
+k4.metric(t("dash.kpi_qr"), qr_checks, help=t("dash.kpi_qr_help"), border=True)
+if s["total"] == 0 and qr_checks == 0:
+    st.caption(t("dash.empty_session"))
+
+k5, k6 = st.columns(2)
+k5.metric(t("dash.confirmed"), s["confirmed_fraud"], help=t("dash.confirmed_help"), border=True)
+k6.metric(t("dash.false_alarms"), s["legitimate"], help=t("dash.false_alarms_help"), border=True)
+
+# Analytics: decision distribution (left) and activity over time (right)
+left, right = st.columns(2)
+with left:
+    with st.container(border=True):
+        st.markdown(f"**{t('dash.distribution')}**")
+        if s["total"] == 0:
+            st.caption(t("dash.no_decisions"))
+        else:
+            rows = [{"decision": d, "cases": decisions.get(d, 0)} for d in DECISION_COLORS if decisions.get(d, 0)]
+            donut = (alt.Chart(pd.DataFrame(rows)).mark_arc(innerRadius=60, outerRadius=105)
+                     .encode(theta="cases:Q",
+                             color=alt.Color("decision:N", scale=alt.Scale(
+                                 domain=list(DECISION_COLORS), range=list(DECISION_COLORS.values())),
+                                 legend=alt.Legend(title=None, orient="bottom")),
+                             tooltip=["decision:N", "cases:Q"])
+                     .properties(height=260))
+            st.altair_chart(donut, width="stretch")
+            st.caption(t("dash.distribution_note"))
+with right:
+    with st.container(border=True):
+        st.markdown(f"**{t('dash.activity')}**")
+        cases = list(store["cases"].values())
+        if len(cases) < 2:
+            st.caption(t("dash.activity_empty"))
+        else:
+            times = pd.to_datetime([c["created_utc"] for c in cases], utc=True)
+            activity = pd.DataFrame({"time": times}).set_index("time").resample("1min").size().rename("cases")
+            activity = activity.reset_index()
+            line = (alt.Chart(activity).mark_bar(color=TOKENS["accent"])
+                    .encode(x=alt.X("time:T", title=t("dash.time_axis")),
+                            y=alt.Y("cases:Q", title=t("dash.payments_axis")),
+                            tooltip=["time:T", "cases:Q"])
+                    .properties(height=260))
+            st.altair_chart(line, width="stretch")
+
+# Recent activity: real session cases, filterable. Transaction IDs and amounts only; no identifiers.
+st.subheader(t("dash.recent"))
+if not cases:
+    st.info(t("dash.recent_empty"), icon=":material/inbox:")
+else:
+    f1, f2 = st.columns([3, 2], vertical_alignment="center")
+    search = f1.text_input(t("dash.search"), placeholder="TX-", key="dash_search")
+    decision_filter = f2.selectbox(t("dash.filter_decision"), ["All", "APPROVE", "VERIFY", "REVIEW", "BLOCK"],
+                                   key="dash_decision", format_func=lambda d: t("dash.all") if d == "All" else d)
+    rows = []
+    for c in sorted(cases, key=lambda c: c["created_utc"], reverse=True):
+        tx = c.get("transaction", {})
+        if search and search.strip().upper() not in c["ref"]:
+            continue
+        if decision_filter != "All" and c["decision"] != decision_filter:
+            continue
+        rows.append({
+            t("dash.col_id"): c["ref"],
+            t("dash.col_type"): t("dash.type_p2p") if tx.get("is_p2p") else t("dash.type_payment"),
+            t("dash.col_amount"): fmt_dzd(tx["amount"]) if tx.get("amount") is not None else "n/a",
+            t("dash.col_score"): fmt_score(c["risk_score"]),
+            t("dash.col_decision"): c["decision"],
+            t("dash.col_status"): t("wf." + c["status"]),
+            t("dash.col_time"): c["created_utc"][:16].replace("T", " "),
+        })
+    PAGE = 10
+    pages_total = max(1, -(-len(rows) // PAGE))
+    page_no = st.selectbox(t("dash.page"), list(range(1, pages_total + 1)), key="dash_page")
+    shown = rows[(page_no - 1) * PAGE: page_no * PAGE]
+    if shown:
+        st.dataframe(pd.DataFrame(shown), hide_index=True, width="stretch")
+        st.caption(t("dash.showing", shown=len(shown), total=len(rows)))
+    else:
+        st.info(t("dash.no_match"), icon=":material/filter_alt_off:")
+
+# Model on the test window: the evaluation report
+st.subheader(t("dash.model_test"))
 if ev is None:
-    st.info("No evaluation report yet. Run `training/evaluate_qrsim.py` to create it.", icon=":material/info:")
+    st.info(t("dash.no_report"), icon=":material/info:")
 else:
     m = ev["metrics"]["test_fraud_rate_as_generated"]
     r = ev["metrics"]["test_fraud_rate_0.5pct_realistic"]
     e1, e2, e3, e4 = st.columns(4)
-    e1.metric("Average precision (test)", f"{m['AP']:.3f}", border=True)
-    e2.metric("ROC-AUC (test)", f"{m['ROC_AUC']:.3f}", border=True)
-    e3.metric("Precision at 0.5% fraud", pct(r["precision"]), help="Precision falls as fraud gets rarer. "
-              "Real fraud is rarer than the 8% in the synthetic data.", border=True)
+    e1.metric(t("dash.ap"), f"{m['AP']:.3f}", border=True)
+    e2.metric(t("dash.roc"), f"{m['ROC_AUC']:.3f}", border=True)
+    e3.metric(t("dash.prec_05"), pct(r["precision"]), help=t("dash.prec_05_help"), border=True)
     flagged_row = [x for x in ev["c1_decisions_test"] if x["decision"].startswith("FLAGGED")][0]
-    e4.metric("Flagged share of payments (test)", pct(flagged_row["share_of_payments"]), border=True)
-    st.caption("Synthetic data: these numbers show how well the model learns the generator's rules. "
-               "They are not performance on real payments. Details: Model and evaluation.")
+    e4.metric(t("dash.flagged_share"), pct(flagged_row["share_of_payments"]), border=True)
+    st.caption(t("dash.synthetic_caveat"))
 
-st.subheader("Decisions in this session")
-if s["total"] == 0:
-    st.caption("No payments assessed yet. Try **Assess a payment** or the **Hard case** demo.")
-else:
-    chart = pd.DataFrame({"cases": [s["decisions"][d] for d in ("APPROVE", "REVIEW", "BLOCK")]},
-                         index=["APPROVE", "REVIEW", "BLOCK"])
-    st.bar_chart(chart, height=220)
-
-st.caption(config.DISCLAIMER_EN)
+st.caption(text("disclaimer", ui_lang()))

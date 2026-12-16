@@ -64,11 +64,11 @@ def test_interface_strings_are_not_empty_and_arabic_is_arabic():
     assert not ARABIC.search(ui("decision.BLOCK", "en"))
 
 
-def test_missing_language_falls_back_to_english_and_unknown_key_fails():
+def test_missing_language_falls_back_to_english_and_unknown_key_shows_the_key():
+    # A missing translation never crashes a page. tests/test_ui_keys.py fails the build if one is missing.
     assert ui("cust.title", "xx") == ui("cust.title", "en")
     assert ui("cust.title", "fr") != ui("cust.title", "en")
-    with pytest.raises(KeyError):
-        ui("no.such.key")
+    assert ui("no.such.key") == "no.such.key"
 
 
 def test_arabic_is_right_to_left_and_others_are_not():

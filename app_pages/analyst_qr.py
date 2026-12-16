@@ -41,6 +41,7 @@ else:
 
     st.markdown(f"**{t('an.checks')}**")
     st.dataframe(pd.DataFrame(analyst_checks(result, ui_lang())), hide_index=True, width="stretch")
+    st.caption(t("an.url_check"))
 
     st.markdown(f"**{t('an.ai')}**")
     risk = result.get("risk")

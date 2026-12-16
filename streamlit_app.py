@@ -6,65 +6,73 @@ Scoring uses qtrust.engine.QRSimEngine, the same engine as the Flask API (app.py
 Pages live in app_pages/. Shared helpers live in ui_common.py. The workflow lives in qtrust/workflow.py.
 The model is trained on SYNTHETIC data. APPROVE, REVIEW and BLOCK are recommendations for an analyst.
 """
-import sys
-
 import streamlit as st
 
-from ui_common import direction_css, init_state, theme_css, ui_lang
+import qtrust.i18n as qtrust_i18n
+from ui_common import direction_css, get_engine, init_state, t, theme_css, ui_lang
 
 st.set_page_config(page_title="Q-TRUST · QR payment risk", page_icon=":material/shield:",
                    layout="wide", initial_sidebar_state="auto")
 init_state()
 
-# Several pages import pandas at module level. On the first start that import takes a few seconds.
-if "pandas" not in sys.modules:
-    _loading = st.empty()
-    _loading.info("Loading the analysis libraries (first start only) …", icon=":material/hourglass_top:")
-    import pandas  # noqa: F401  (imported for its side effect: caches the module for all pages)
-    _loading.empty()
-
 # Metric values wrap instead of being cut off with an ellipsis.
 st.markdown(
     """<style>
     [data-testid="stMetricValue"] * { white-space: normal !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.15; }
+    [data-testid="stMetricLabel"] * { white-space: normal !important; text-overflow: clip !important; overflow: visible !important; line-height: 1.25; }
     </style>""",
     unsafe_allow_html=True,
 )
 st.markdown(theme_css() + direction_css(ui_lang()), unsafe_allow_html=True)
 
+# Sidebar groups. Every entry is an existing page file; no page is created for the shell.
 pages = {
-    "Overview": [
-        st.Page("app_pages/dashboard.py", title="Dashboard", icon=":material/dashboard:", default=True),
+    t("nav.main"): [
+        st.Page("app_pages/dashboard.py", title=t("nav.dashboard"), icon=":material/dashboard:", default=True),
     ],
-    "Bank": [
-        st.Page("app_pages/assess_payment.py", title="Assess a payment", icon=":material/analytics:"),
-        st.Page("app_pages/hard_case.py", title="Hard case demo", icon=":material/psychology_alt:"),
-        st.Page("app_pages/review_queue.py", title="Analyst review queue", icon=":material/assignment_ind:"),
-        st.Page("app_pages/incident_history.py", title="Decision log", icon=":material/history:"),
+    t("nav.security"): [
+        st.Page("app_pages/assess_payment.py", title=t("nav.assess"), icon=":material/analytics:"),
+        st.Page("app_pages/hard_case.py", title=t("nav.hard_case"), icon=":material/psychology_alt:"),
+        st.Page("app_pages/customer_qr.py", title=t("nav.customer_qr"), icon=":material/qr_code_scanner:"),
+        st.Page("app_pages/qr_lab.py", title=t("nav.qr_lab"), icon=":material/qr_code_2:"),
     ],
-    "QR payments": [
-        st.Page("app_pages/customer_qr.py", title="Customer: pay with a QR code", icon=":material/qr_code_scanner:"),
-        st.Page("app_pages/analyst_qr.py", title="Analyst: QR case details", icon=":material/manage_search:"),
-        st.Page("app_pages/qr_lab.py", title="QR Security Lab", icon=":material/qr_code_2:"),
+    t("nav.management"): [
+        st.Page("app_pages/review_queue.py", title=t("nav.review"), icon=":material/assignment_ind:"),
+        st.Page("app_pages/analyst_qr.py", title=t("nav.analyst_qr"), icon=":material/manage_search:"),
+        st.Page("app_pages/incident_history.py", title=t("nav.decision_log"), icon=":material/history:"),
     ],
-    "Model": [
-        st.Page("app_pages/model_qrsim.py", title="Model and evaluation", icon=":material/model_training:"),
-        st.Page("app_pages/system_architecture.py", title="System architecture", icon=":material/account_tree:"),
+    t("nav.intelligence"): [
+        st.Page("app_pages/model_qrsim.py", title=t("nav.model"), icon=":material/model_training:"),
+        st.Page("app_pages/system_architecture.py", title=t("nav.architecture"), icon=":material/account_tree:"),
     ],
-    "Info": [
-        st.Page("app_pages/settings_about.py", title="About and settings", icon=":material/settings:"),
+    t("nav.settings"): [
+        st.Page("app_pages/settings_about.py", title=t("nav.about"), icon=":material/settings:"),
     ],
 }
 
 with st.sidebar:
     st.markdown("### Q-TRUST")
-    st.caption("Instant QR payment risk · prototype")
-    st.toggle("Presentation mode", key="presentation_mode",
-              help="Larger KPIs and fewer technical panels, for projectors.")
-    import qtrust.i18n as qtrust_i18n
-    st.selectbox("Explanation language", list(qtrust_i18n.LANGUAGES), key="ui_lang",
-                 format_func=lambda code: qtrust_i18n.bundle(code)["language"],
-                 help="Adds the QR screens in French or Arabic. The decision never changes.")
+    st.caption(t("shell.brand_sub"))
+    st.toggle(t("shell.presentation"), key="presentation_mode", help=t("shell.presentation_help"))
 
 nav = st.navigation(pages)
+
+# Top bar: breadcrumb, system status from the real engine, and the language selector.
+try:
+    get_engine()
+    _status_ok, _status_text = True, t("shell.operational")
+except Exception:  # the status shows the real state; it never claims the model works when it does not load
+    _status_ok, _status_text = False, t("shell.unavailable")
+
+_crumb, _status, _lang = st.columns([5, 2, 2], vertical_alignment="center")
+with _crumb:
+    st.markdown(f"**Q-TRUST** / {nav.title}")
+with _status:
+    _dot = ":green[●]" if _status_ok else ":red[●]"
+    st.markdown(f"{_dot} {t('shell.system')}: {_status_text}")
+with _lang:
+    st.selectbox(t("shell.language"), list(qtrust_i18n.LANGUAGES), key="ui_lang",
+                 format_func=lambda code: qtrust_i18n.bundle(code)["language"],
+                 help=t("shell.language_help"), label_visibility="collapsed")
+
 nav.run()
