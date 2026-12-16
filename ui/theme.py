@@ -1,10 +1,11 @@
-"""Q-TRUST design tokens and the light theme (white surfaces, slate primary actions).
+"""Q-TRUST design tokens and the light theme (white surfaces, red primary actions).
 
 One source of truth for colours, radii, spacing and type. ui.common.theme_css() and DECISION_COLORS read
 from here, and .streamlit/config.toml mirrors the base colours. Change a value here, not on a page.
 
-Colour meaning: slate is the primary action colour. Red is used only for genuine security alerts (BLOCK,
-failed integrity checks) and, decoratively, for the icon-button ring. Amber means review, blue means confirm, green means low risk.
+Colour meaning: red is the primary action colour and the icon-button ring. Red also marks genuine
+security alerts (BLOCK, failed integrity checks), so a red primary button is never a warning on its own.
+Amber means review, blue means confirm, green means low risk.
 """
 
 TOKENS = {
@@ -13,8 +14,8 @@ TOKENS = {
     "sidebar": "#F4F6F9",     # sidebar background
     "card": "#FFFFFF",        # card background
     "elevated": "#F1F5F9",    # elevated surface (hover, selected rows)
-    "accent": "#1E293B",      # primary action (neutral slate, white text: 14:1)
-    "accent2": "#475569",     # secondary accent (slate), charts and highlights
+    "accent": "#DC2626",      # primary action (red, white text: 4.8:1)
+    "accent2": "#B91C1C",     # secondary accent (deeper red), focus ring and highlights
     "text": "#0F172A",        # primary text (18:1 on white)
     "text2": "#475569",       # secondary text (7.6:1 on white)
     "muted": "#64748B",       # muted text: captions and decoration (4.8:1 on white)
@@ -24,6 +25,7 @@ TOKENS = {
     "danger": "#B91C1C",      # text-safe red (6.5:1 on white)
     "info": "#1D4ED8",        # confirm (5.2:1 on white)
     "on_accent": "#FFFFFF",   # text on primary buttons
+    "glow_soft": "rgba(220,38,38,0.14)",  # decorative red halo
     "glow": "#DC2626",        # icon-button ring only (decorative, not a status colour)
 }
 
@@ -84,6 +86,11 @@ def theme_css():
     }}
     .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {{
         background: {t['accent']}; border-color: {t['accent']}; color: {t['on_accent']};
+        box-shadow: 0 0 0 3px {t['glow_soft']}, 0 0 16px rgba(220,38,38,0.40);
+    }}
+    .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover {{
+        background: {t['accent2']}; border-color: {t['accent2']}; color: {t['on_accent']};
+        box-shadow: 0 0 0 3px {t['glow_soft']}, 0 0 22px rgba(220,38,38,0.55);
     }}
     .stButton > button:disabled, .stFormSubmitButton > button:disabled {{ opacity: 0.45; }}
     /* Narrow panes: columns wrap into rows of two so metric values stay readable */
