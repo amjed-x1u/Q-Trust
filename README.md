@@ -47,6 +47,8 @@ Built for the hackathon on top of that:
 | Stress test | Fraud patterns written outside the training generator, plus your own, run through the real engine. It reports honestly what is missed (mules on old or registered accounts, slow night-time testing). The simulation page also shows precision at a real-world fraud rate. | **Stress test**, **Model simulation**, `qtrust/stress.py` |
 | Mule network | A second check on receivers, across many payers: a daily watch list from the last 14 days (many distinct payers, mostly first-time, payments the model finds odd), with no labels. Chosen on validation, measured on test: it lists 753 of 872 mule and fake-merchant accounts, 91% of watched accounts are real mules, 0.2% of legitimate payments are touched. It adds no payment-level catches on this data (every fraud the model misses goes to a real shop); its value is freezing and tracing accounts. | **Mule network**, `qtrust/mules.py` |
 | Analyst assistant | For a case: the 50 most similar past payments and how many were fraud, what to check, and a draft reason without amounts or ids. It never decides; Claude may reword the note (`QTRUST_AGENT_ENGINE=claude`), falling back to the rule note. | **Analyst review queue**, `qtrust/assistant.py` |
+| Shared warning list | Banks share keyed account tokens (HMAC with a consortium key), never names, amounts or account numbers. With payers and accounts spread over 3 synthetic banks, 67% of mule payments cross banks. Alone, banks hold 75% of mule payments; sharing per-token counts (payers, first-time payments, score total) holds 89% with 0.2% of legitimate payments touched. Sharing verdicts reaches the same 89% but touches 1.7%. A hit means hold and warn, never an automatic block. | **Shared warning list**, `qtrust/consortium.py` |
+| Merchant self-check | The shop scans or photographs the sticker on its counter and gets plain answers: readable, genuine, yours, pays you, shows your name, registration active, up to date. The verdict is ok, renew, or replace now, plus what to do. It can print a fresh signed sticker. It reuses the existing QR checks unchanged. | **Merchant: check my QR sticker**, `qtrust/merchant_check.py` |
 
 ## 3. How a payment is decided
 
@@ -180,6 +182,8 @@ qtrust/               the package
   mules.py            mule-network watch list (receivers across many payers)
   assistant.py        analyst assistant: similar cases, checks, draft reason
   reference.py        scored synthetic payments shared by the two above
+  consortium.py       shared warning list between banks (tokens, alone vs shared study)
+  merchant_check.py   merchant sticker self-check
   model_source.py     local model or Hugging Face copy        demo.py       hard-case scenarios
   i18n.py             EN / FR / AR text
   qr/                 signed QR payloads, registry, pipeline, decision combination

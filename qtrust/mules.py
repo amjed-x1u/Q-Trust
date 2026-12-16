@@ -16,6 +16,7 @@ day's payments to a watched receiver would be held for review. The model, its th
 are unchanged; this is a second, separate check.
 """
 from dataclasses import dataclass, asdict
+from functools import lru_cache
 
 import numpy as np
 import pandas as pd
@@ -141,6 +142,7 @@ def choose_rule(feats_by_day, table, review_from, crowd_only=False, min_precisio
     return best
 
 
+@lru_cache(maxsize=2)
 def study(review_from, seed=2026):
     """Choose each rule on validation days, measure it on test days. All numbers come from the data."""
     frame, _, _ = reference.load(seed)

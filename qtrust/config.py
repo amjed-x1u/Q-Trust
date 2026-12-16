@@ -32,6 +32,8 @@ QR_MAX_DZD = 500_000.0
 
 HISTORY_SALT_ENV = "QTRUST_HISTORY_SALT"
 DEFAULT_HISTORY_SALT = "qtrust-demo-salt"  # demonstration only; a deployment loads a secret salt
+CONSORTIUM_KEY_ENV = "QTRUST_CONSORTIUM_KEY"
+DEFAULT_CONSORTIUM_KEY = "qtrust-demo-consortium-key"  # demonstration only; members share a secret key
 
 DISCLAIMER_EN = (
     "Research prototype. The model is trained on SYNTHETIC data (QR-Sim DZ), not on real Algerian "

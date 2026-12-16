@@ -19,7 +19,17 @@ LITERAL = re.compile(r"""\bt\(\s*(['"])([A-Za-z0-9_.]+)\1\s*[,)]""")
 PAGE_FILES = sorted(ROOT.glob("app_pages/*.py")) + [ROOT / "ui" / "components.py", ROOT / "ui" / "common.py",
                                                     ROOT / "streamlit_app.py"]
 DYNAMIC = (
-    [f"asm.ev{i}" for i in range(1, 7)]
+    [f"share.{k}_{m}" for k in ("mode", "what") for m in ("alone", "shared", "pooled")]
+    + [f"share.reason_{r}" for r in ("mule_watch", "confirmed_fraud")]
+    + [f"share.p{i}" for i in range(1, 5)]
+    + [f"merch.verdict_{v}" for v in ("ok", "renew", "replace_now")]
+    + [f"merch.row_{g}" for g in ("readable", "genuine", "yours", "pays_you", "your_name", "registration", "fresh")]
+    + [f"merch.{g}.{s}" for g in ("readable", "genuine", "yours", "pays_you", "your_name", "registration")
+       for s in ("pass", "fail")]
+    + [f"merch.fresh.{s}" for s in ("pass", "warn", "fail")]
+    + [f"merch.todo_{v}_{i}" for v in ("ok", "renew", "replace_now") for i in (1, 2, 3)]
+    + [f"merch.habit_{i}" for i in range(1, 5)]
+    + [f"asm.ev{i}" for i in range(1, 7)]
     + [f"res.word.{d}" for d in ("APPROVE", "VERIFY", "REVIEW", "BLOCK")]
     + [f"wf.{c}" for c in ("OPEN", "ESCALATED", "CONFIRMED_FRAUD", "LEGITIMATE", "AGENT_APPROVED", "AGENT_BLOCKED")]
     + [f"rq.{k}_{m}" for k in ("mode", "mode_help") for m in ("human", "agent")]

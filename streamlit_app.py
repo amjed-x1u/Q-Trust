@@ -34,6 +34,7 @@ pages = {
         st.Page("app_pages/assess_payment.py", title=t("nav.assess"), icon=":material/analytics:"),
         st.Page("app_pages/hard_case.py", title=t("nav.hard_case"), icon=":material/psychology_alt:"),
         st.Page("app_pages/customer_qr.py", title=t("nav.customer_qr"), icon=":material/qr_code_scanner:"),
+        st.Page("app_pages/merchant_selfcheck.py", title=t("nav.merchant"), icon=":material/storefront:"),
         st.Page("app_pages/qr_lab.py", title=t("nav.qr_lab"), icon=":material/qr_code_2:"),
     ],
     t("nav.management"): [
@@ -47,6 +48,7 @@ pages = {
         st.Page("app_pages/cost_thresholds.py", title=t("nav.costs"), icon=":material/savings:"),
         st.Page("app_pages/fraud_stress.py", title=t("nav.stress"), icon=":material/science:"),
         st.Page("app_pages/mule_network.py", title=t("nav.mules"), icon=":material/hub:"),
+        st.Page("app_pages/bank_sharing.py", title=t("nav.sharing"), icon=":material/share:"),
         st.Page("app_pages/system_architecture.py", title=t("nav.architecture"), icon=":material/account_tree:"),
     ],
     t("nav.settings"): [
