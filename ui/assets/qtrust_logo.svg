@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Q-TRUST">
+  <rect width="64" height="64" rx="16" fill="#B91C1C"/>
+  <circle cx="30" cy="29" r="14" fill="none" stroke="#FFFFFF" stroke-width="7"/>
+  <path d="M36 36 L48 48" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round"/>
+</svg>
