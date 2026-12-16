@@ -72,3 +72,11 @@ def test_placeholders_match_across_languages():
 def test_unknown_key_falls_back_to_the_key_not_an_error():
     assert ui("this.key.does.not.exist", "fr") == "this.key.does.not.exist"
     assert ui("this.key.does.not.exist", "ar") == "this.key.does.not.exist"
+
+
+@pytest.mark.parametrize("lang", LANGS)
+def test_disclaimer_names_the_current_dataset(lang):
+    """The footer disclaimer must describe the model in use (QR-Sim DZ), not the retired PaySim engine."""
+    from qtrust.i18n import text
+    disclaimer = text("disclaimer", lang)
+    assert "QR-Sim DZ" in disclaimer and "PaySim" not in disclaimer

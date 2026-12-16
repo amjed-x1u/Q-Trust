@@ -37,7 +37,7 @@
     "label.REVIEW": "Revue analyste",
     "label.HOLD": "Suspendre",
     "label.BLOCK": "Bloquer",
-    "disclaimer": "Prototype entraîné sur des données synthétiques (PaySim adapté au dinar). Non validé sur des transactions réelles. VÉRIFIER et REVUE demandent une confirmation ; ce n'est jamais un constat de fraude."
+    "disclaimer": "Prototype de recherche entraîné sur des données synthétiques (QR-Sim DZ), pas sur de vraies transactions algériennes. APPROVE, REVIEW et BLOCK sont des recommandations pour un analyste ; un paiement signalé est un cas candidat, pas une fraude confirmée."
   },
   "features_off": {
     "dest_balance_zero": "compte du bénéficiaire non vide",

@@ -37,7 +37,7 @@
     "label.REVIEW": "Analyst review",
     "label.HOLD": "Hold",
     "label.BLOCK": "Block",
-    "disclaimer": "Prototype trained on synthetic data (PaySim localized to DZD). Not validated on real transactions. VERIFY and REVIEW request confirmation or analyst review; neither is a finding of fraud."
+    "disclaimer": "Research prototype trained on synthetic data (QR-Sim DZ), not on real Algerian transactions. APPROVE, REVIEW and BLOCK are recommendations for a human analyst; a flagged payment is a candidate case, not a confirmed fraud."
   },
   "features_off": {
     "dest_balance_zero": "receiver account is not empty",
