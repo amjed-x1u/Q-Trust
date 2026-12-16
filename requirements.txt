@@ -5,6 +5,9 @@ waitress>=3.0
 # requirements file also makes Streamlit Community Cloud rebuild its environment instead of reusing an old one.
 streamlit==1.68.0
 pandas>=2.0
+# Claude engine for the decision agent, the assistant and the scam note (optional at run time: without a
+# key they fall back to the built-in rules). Without the package they always fall back, even with a key.
+anthropic>=2.21
 pytest>=8.0
 # QR layer: generation (qrcode + Pillow), decoding (zxing-cpp, no native zbar DLL), Ed25519 (cryptography)
 qrcode[pil]>=7.4
