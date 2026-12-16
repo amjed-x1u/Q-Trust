@@ -7,8 +7,13 @@ The download is public (no token). Scoring is unchanged: the same two files are 
 from qtrust import config
 
 
-def resolve_model_files():
-    """Return (model_path, meta_path) as local file paths."""
+def resolve_model_files(version=None):
+    """Return (model_path, meta_path) as local file paths. version "2" = graph-feature model (local files only)."""
+    version = (version or config.MODEL_VERSION or "1").strip()
+    if version == "2":
+        return config.MODEL_V2_PATH, config.META_V2_PATH
+    if version != "1":
+        raise ValueError("QTRUST_MODEL_VERSION must be 1 or 2.")
     if not config.MODEL_REPO:
         return config.MODEL_PATH, config.META_PATH
     from huggingface_hub import hf_hub_download  # imported only when the Hub is used

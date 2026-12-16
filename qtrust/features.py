@@ -15,6 +15,8 @@ from qtrust.history import DAY
 
 ALGIERS = timezone(timedelta(hours=1))  # Algeria: UTC+1, no daylight saving time
 QR_FEATURES = ("qr_signed", "qr_signature_valid", "qr_label_match")
+GRAPH_FEATURES = ("r_payments_7d", "r_new_payers_7d", "r_first_time_share_7d", "r_repeat_share_all",
+                  "p_new_receivers_24h")  # model v2; see training/graph_candidate.py
 
 
 def build_features(tx, history, meta):
@@ -62,5 +64,15 @@ def build_features(tx, history, meta):
         "qr_signature_valid": 1.0 if tx["qr_signature_valid"] else 0.0,
         "qr_label_match": 1.0 if tx["qr_label_match"] else 0.0,
     }
+    if any(f in meta["features"] for f in GRAPH_FEATURES):
+        # Model v2 only: graph features. Earlier payments only; the current payment is not committed yet.
+        rg = history.receiver_graph(tx["receiver_id"], t)
+        c7 = rg["count_window"]
+        named["r_payments_7d"] = float(c7)
+        named["r_new_payers_7d"] = float(rg["new_payers_window"])
+        named["r_first_time_share_7d"] = rg["new_payers_window"] / c7 if c7 > 0 else -1.0
+        n_all = rg["count_all"]
+        named["r_repeat_share_all"] = 1.0 - rg["new_payers_all"] / n_all if n_all > 0 else -1.0
+        named["p_new_receivers_24h"] = float(history.payer_new_receivers(tx["payer_id"], t))
     values = [named[f] for f in meta["features"]]
     return values, named

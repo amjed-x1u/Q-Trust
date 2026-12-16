@@ -86,6 +86,27 @@ class HistoryStore:
                 (r, t, t - DAY)).fetchone()[0]
         return {"prev_count": int(n), "count_24h": int(c24h), "new_payers_24h": int(new_payers)}
 
+    def receiver_graph(self, receiver_id, t, window=7 * DAY):
+        """Who pays this receiver, strictly before t (same-second payments are not counted, as in training): payments in the window, how many were a payer's first time to it,
+        and the all-time totals used for the repeat-payer share (model v2)."""
+        r = self._key(receiver_id)
+        with self._lock:
+            c, new = self._db.execute(
+                "SELECT COUNT(*), COALESCE(SUM(first_pair), 0) FROM payments WHERE receiver = ? AND ts < ? AND ts >= ?",
+                (r, t, t - window)).fetchone()
+            n_all, new_all = self._db.execute(
+                "SELECT COUNT(*), COALESCE(SUM(first_pair), 0) FROM payments WHERE receiver = ? AND ts < ?",
+                (r, t)).fetchone()
+        return {"count_window": int(c), "new_payers_window": int(new), "count_all": int(n_all),
+                "new_payers_all": int(new_all)}
+
+    def payer_new_receivers(self, payer_id, t, window=DAY):
+        """How many first-time receivers this payer paid in the window before t (fan-out, model v2)."""
+        with self._lock:
+            return int(self._db.execute(
+                "SELECT COALESCE(SUM(first_pair), 0) FROM payments WHERE payer = ? AND ts < ? AND ts >= ?",
+                (self._key(payer_id), t, t - window)).fetchone()[0])
+
     # ------------------------------------------------------------------ write (after the payment is accepted)
     def commit(self, payer_id, receiver_id, device_id, ts, amount, device_age_days):
         """Record one accepted payment. Call once per payment, after the decision."""

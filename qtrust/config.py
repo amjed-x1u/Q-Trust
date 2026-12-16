@@ -9,6 +9,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_DIR = os.path.join(ROOT, "model")
 MODEL_PATH = os.path.join(MODEL_DIR, "qrsim_xgb.json")
 META_PATH = os.path.join(MODEL_DIR, "qrsim_xgb_meta.json")
+# Model v2 (adds payment-graph features). Chosen with QTRUST_MODEL_VERSION=2; the default stays v1.
+MODEL_V2_PATH = os.path.join(MODEL_DIR, "qrsim_xgb_v2.json")
+META_V2_PATH = os.path.join(MODEL_DIR, "qrsim_xgb_v2_meta.json")
+MODEL_VERSION = os.environ.get("QTRUST_MODEL_VERSION", "1").strip()
 # Optional: load the model from a Hugging Face model repo (for example "ilvmxua/qtrust-qrsim-xgb") instead of
 # the local model/ folder. Empty = use the local files (default). Files are cached by huggingface_hub.
 MODEL_REPO = os.environ.get("QTRUST_MODEL_REPO", "").strip()
