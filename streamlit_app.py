@@ -57,9 +57,21 @@ user_pages = {
         st.Page("app_pages/settings_about.py", title=t("nav.about"), icon=":material/settings:"),
     ],
 }
+# The admin dashboard has its own address (/dashboard), so a bookmark or a refresh opens it in the admin view.
+# Streamlit serves a navigation's default page at "/", which the customer page already uses; the admin view's
+# default is therefore a hidden page that only forwards to the dashboard.
+_dashboard_page = st.Page("app_pages/dashboard.py", title=t("nav.dashboard"), icon=":material/dashboard:",
+                          url_path="dashboard")
+
+
+def _admin_home():
+    st.switch_page(_dashboard_page)
+
+
 admin_pages = {
     t("nav.main"): [
-        st.Page("app_pages/dashboard.py", title=t("nav.dashboard"), icon=":material/dashboard:", default=True),
+        st.Page(_admin_home, title=t("nav.dashboard"), url_path="admin_home", default=True, visibility="hidden"),
+        _dashboard_page,
     ],
     t("nav.security"): [
         st.Page("app_pages/assess_payment.py", title=t("nav.assess"), icon=":material/analytics:"),
