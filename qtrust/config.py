@@ -27,6 +27,9 @@ REF_STORE_PATH = os.environ.get("QTRUST_REF_PATH", os.path.join(DATA_DIR, "qr_re
 DECISION_LOG_PATH = os.environ.get("QTRUST_DECISION_LOG", os.path.join(DATA_DIR, "decision_log.jsonl"))
 # Sign-in accounts for the Streamlit app (salted password hashes only). Ignored by git.
 ACCOUNTS_PATH = os.environ.get("QTRUST_ACCOUNTS_PATH", os.path.join(DATA_DIR, "accounts.sqlite"))
+# The sign-in screen is OFF by default: the app opens straight away and needs no accounts. Set QTRUST_SIGNIN=on
+# to require sign-in (customers and bank admins, see qtrust/accounts.py).
+SIGNIN_ENABLED = os.environ.get("QTRUST_SIGNIN", "off").strip().lower() in ("1", "on", "true", "yes")
 
 REGISTRY_PATH = os.path.join(ROOT, "registry", "merchants.json")
 KEY_DIR = os.path.join(ROOT, "local_keys")

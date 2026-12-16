@@ -71,7 +71,18 @@ def test_new_session_on_an_admin_address_starts_in_the_admin_view():
     assert initial_view(None, admin) == "user"
 
 
-def test_a_signed_out_visitor_sees_only_the_sign_in_screen():
+def test_by_default_the_app_opens_without_a_sign_in_screen():
+    at = AppTest.from_file(os.path.join(config.ROOT, "streamlit_app.py"), default_timeout=180)
+    at.run()
+    assert not at.exception
+    assert [w.value for w in at.warning] == []
+    assert not any("Sign in to Q-TRUST" in title.value for title in at.title)
+    assert at.session_state["view_mode"] == "user"
+    assert [b.key for b in at.button_group if b.key == "view_mode"] == ["view_mode"]  # anyone can switch views
+
+
+def test_with_sign_in_on_a_signed_out_visitor_sees_only_the_sign_in_screen(monkeypatch):
+    monkeypatch.setattr(config, "SIGNIN_ENABLED", True)
     at = AppTest.from_file(os.path.join(config.ROOT, "streamlit_app.py"), default_timeout=180)
     at.run()
     assert not at.exception

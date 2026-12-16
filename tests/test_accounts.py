@@ -92,7 +92,12 @@ def test_command_line_refuses_two_different_passwords(tmp_path, monkeypatch):
     assert AccountStore(db).count() == 0
 
 
-# ---- app shell ----
+# ---- app shell (sign-in switched on; it is off by default) ----
+
+@pytest.fixture()
+def signin_on(monkeypatch):
+    monkeypatch.setattr(config, "SIGNIN_ENABLED", True)
+
 
 def _shell(account=None, **state):
     at = AppTest.from_file(APP, default_timeout=180)
@@ -107,7 +112,7 @@ def _sidebar_text(at):
     return " ".join(m.value for m in at.sidebar.markdown) + " ".join(c.value for c in at.sidebar.caption)
 
 
-def test_customer_sees_only_customer_pages_even_if_asking_for_admin():
+def test_customer_sees_only_customer_pages_even_if_asking_for_admin(signin_on):
     at = _shell({"username": "amina", "role": "customer"}, view_mode="admin")
     assert not at.exception
     assert at.session_state["view_mode"] == "user"
@@ -116,7 +121,7 @@ def test_customer_sees_only_customer_pages_even_if_asking_for_admin():
     assert not any("admin_css" in m.value or 'tab"][aria-selected' in m.value for m in at.markdown)
 
 
-def test_admin_starts_in_the_admin_view():
+def test_admin_starts_in_the_admin_view(signin_on):
     at = _shell({"username": "bank.ops", "role": "admin"})
     assert not at.exception
     assert at.session_state["view_mode"] == "admin"
@@ -124,7 +129,7 @@ def test_admin_starts_in_the_admin_view():
     assert [b.key for b in at.button_group if b.key == "view_mode"] == ["view_mode"]  # admins can switch
 
 
-def test_sign_out_returns_to_the_sign_in_screen():
+def test_sign_out_returns_to_the_sign_in_screen(signin_on):
     at = _shell({"username": "bank.ops", "role": "admin"})
     at.button(key="signout").click().run()
     assert not at.exception
@@ -132,7 +137,7 @@ def test_sign_out_returns_to_the_sign_in_screen():
     assert any("Sign in to Q-TRUST" in title.value for title in at.title)
 
 
-def test_create_account_then_sign_in_from_the_screen(tmp_path, monkeypatch):
+def test_create_account_then_sign_in_from_the_screen(signin_on, tmp_path, monkeypatch):
     import ui.common as common
     store = AccountStore(str(tmp_path / "acc.sqlite"))
     monkeypatch.setattr(common, "get_accounts", lambda path=None: store)
@@ -149,7 +154,7 @@ def test_create_account_then_sign_in_from_the_screen(tmp_path, monkeypatch):
     assert store.authenticate("amina", PW).role == "customer"
 
 
-def test_wrong_password_on_the_screen_shows_an_error(tmp_path, monkeypatch):
+def test_wrong_password_on_the_screen_shows_an_error(signin_on, tmp_path, monkeypatch):
     store = AccountStore(str(tmp_path / "acc.sqlite"))
     store.create("amina", PW)
     import ui.signin as signin

@@ -149,9 +149,11 @@ limits that keep a person in charge:
 The bank can turn the agent off with "Let the agent act when no analyst is available"; cases then wait.
 The limits are illustrative assumptions (`qtrust/workflow.py`), to be set by the bank.
 
-### Sign-in
+### Sign-in (off by default)
 
-The web app opens on a sign-in screen. There are two kinds of account:
+By default the web app opens straight away, with no sign-in and no accounts to create, and the sidebar
+switches between the customer and bank admin views. To require sign-in, start the app with
+`QTRUST_SIGNIN=on` (PowerShell: `$env:QTRUST_SIGNIN="on"`). There are then two kinds of account:
 
 - **Customer**: created on the sign-in screen ("Create a customer account"). Sees only the customer pages
   (pay with a QR code, check a merchant sticker, about).
