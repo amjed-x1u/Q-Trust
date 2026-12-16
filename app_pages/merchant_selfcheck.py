@@ -23,8 +23,7 @@ VERDICT = {"ok": (st.success, ":material/verified:"), "renew": (st.warning, ":ma
            "replace_now": (st.error, ":material/gpp_bad:")}
 
 st.title(t("merch.title"))
-st.caption(t("merch.caption"))
-st.caption(t("common.disclaimer"))
+st.caption(t("merch.caption") + " " + t("common.disclaimer"))
 
 if not active:
     st.warning(t("merch.no_shops"), icon=":material/warning:")
@@ -39,8 +38,9 @@ elif _reports:
     st.info(t("rep.merchant_some", n=_reports, days=community.WINDOW_DAYS), icon=":material/flag:")
 
 # ------------------------------------------------------------------ check the sticker on display
-st.subheader(t("merch.check_title"))
-with st.expander(t("merch.demo_title"), icon=":material/science:"):
+step_check = st.container(border=True, key="merch_step_check")
+step_check.subheader(t("merch.check_title"))
+with step_check.expander(t("merch.demo_title"), icon=":material/science:"):
     st.caption(t("merch.demo_note"))
     d1, d2, d3 = st.columns(3)
     others = [m for m in names if m != mid]
@@ -54,10 +54,11 @@ with st.expander(t("merch.demo_title"), icon=":material/science:"):
         st.session_state["merch_text"] = issue_static(registry, others[0])[1]
         st.rerun()
 
-photo = st.file_uploader(t("merch.photo"), type=["png", "jpg", "jpeg"], key="merch_photo")
-text = st.text_area(t("merch.text"), key="merch_text", height=90, placeholder="QTRUST1-S...")
+m1, m2 = step_check.columns(2)
+photo = m1.file_uploader(t("merch.photo"), type=["png", "jpg", "jpeg"], key="merch_photo")
+text = m2.text_area(t("merch.text"), key="merch_text", height=110, placeholder="QTRUST1-S...")
 
-if st.button(t("merch.check"), type="primary", key="merch_check", icon=":material/fact_check:"):
+if step_check.button(t("merch.check"), type="primary", key="merch_check", icon=":material/fact_check:", width="stretch"):
     sticker = (text or "").strip()
     if photo is not None:
         try:
@@ -90,10 +91,10 @@ elif report and report.get("mid") == mid:
         st.write("- " + t(f"merch.todo_{report['verdict']}_{i}"))
 
 # ------------------------------------------------------------------ a fresh sticker
-st.divider()
-st.subheader(t("merch.fresh_title"))
-st.caption(t("merch.fresh_note"))
-if st.button(t("merch.make_fresh"), key="merch_make", icon=":material/qr_code_2:"):
+step_fresh = st.container(border=True, key="merch_step_fresh")
+step_fresh.subheader(t("merch.fresh_title"))
+step_fresh.caption(t("merch.fresh_note"))
+if step_fresh.button(t("merch.make_fresh"), key="merch_make", icon=":material/qr_code_2:"):
     try:
         st.session_state["merch_fresh"] = (mid, issue_static(registry, mid)[1])
     except QRError as e:
@@ -102,14 +103,14 @@ if st.button(t("merch.make_fresh"), key="merch_make", icon=":material/qr_code_2:
 fresh = st.session_state.get("merch_fresh")
 if fresh and fresh[0] == mid and fresh[1]:
     png = generate_png(fresh[1])
-    c1, c2 = st.columns([1, 2])
+    c1, c2 = step_fresh.columns([1, 2])
     c1.image(png, caption=names[mid], width=220)
     with c2:
         st.download_button(t("merch.download"), png, file_name=f"{mid}-sticker.png", mime="image/png",
                            icon=":material/download:", key="merch_download")
         st.caption(t("merch.fresh_tips"))
 
-st.divider()
-st.markdown(f"**{t('merch.habits_title')}**")
-for i in (1, 2, 3, 4):
-    st.write("- " + t(f"merch.habit_{i}"))
+with st.container(border=True, key="merch_habits"):
+    st.markdown(f"**{t('merch.habits_title')}**")
+    for i in (1, 2, 3, 4):
+        st.write("- " + t(f"merch.habit_{i}"))

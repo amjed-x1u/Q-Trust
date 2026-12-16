@@ -126,12 +126,16 @@ if "cust_ref" not in st.session_state:
     st.session_state["cust_ref"] = new_reference()
 
 st.title(t("cust.title"))
-st.caption(t("cust.caption"))
-st.caption(t("common.disclaimer"))
+st.caption(t("cust.caption") + " " + t("common.disclaimer"))
 
-expected = st.selectbox(t("cust.expected"), ids, format_func=name_of, key="cust_expected")
+# Three numbered steps, each in its own panel, then one Check button: the payer always knows what comes next.
+with st.container(border=True, key="cust_step1"):
+    st.markdown(f"#### {t('cust.step1')}")
+    expected = st.selectbox(t("cust.expected"), ids, format_func=name_of, key="cust_expected")
 
-with st.expander(t("cust.demo_header")):
+step2 = st.container(border=True, key="cust_step2")
+step2.markdown(f"#### {t('cust.step2')}")
+with step2.expander(t("cust.demo_header"), icon=":material/science:"):
     sticker_of = st.selectbox(t("cust.sticker_of"), ids, format_func=name_of, key="cust_sticker_of")
     if icon_button(":material/add:", key="cust_make", help=t("cust.make_sticker")):
         try:
@@ -149,14 +153,17 @@ with st.expander(t("cust.demo_header")):
         st.session_state["cust_ref"] = new_reference()
         st.warning(t("cust.fake_made", merchant=name_of(expected)), icon=":material/gpp_maybe:")
 
-limit_panel(limit_state, time.time())
+q1, q2 = step2.columns(2)
+qr_text = q1.text_area(t("cust.qr_text"), key="cust_qr_text", height=110, max_chars=1200)
+upload = q2.file_uploader(t("cust.upload"), type=["png", "jpg", "jpeg"], key="cust_upload")
 
-qr_text = st.text_area(t("cust.qr_text"), key="cust_qr_text", height=80, max_chars=1200)
-upload = st.file_uploader(t("cust.upload"), type=["png", "jpg", "jpeg"], key="cust_upload")
-amount = st.number_input(t("cust.amount"), min_value=100.0, max_value=500000.0, value=850.0, step=50.0,
-                         key="cust_amount")
+with st.container(border=True, key="cust_step3"):
+    st.markdown(f"#### {t('cust.step3')}")
+    amount = st.number_input(t("cust.amount"), min_value=100.0, max_value=500000.0, value=850.0, step=50.0,
+                             key="cust_amount")
+    limit_panel(limit_state, time.time())
 
-if st.button(t("cust.check"), type="primary", icon=":material/verified_user:", key="cust_check"):
+if st.button(t("cust.check"), type="primary", icon=":material/verified_user:", key="cust_check", width="stretch"):
     payment = {"payer_context": DEMO_PAYER_CONTEXT, "expected_merchant_id": expected, "amount": amount,
                "payment_ref": st.session_state["cust_ref"]}
     source = {"text": qr_text.strip() or None, "image": upload.getvalue() if upload is not None else None}

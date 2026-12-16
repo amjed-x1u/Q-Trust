@@ -121,7 +121,9 @@ def direction_css(lang):
     [data-testid="stAppViewContainer"], [data-testid="stMain"] { direction: rtl; }
     [data-testid="stAppViewContainer"] p, [data-testid="stAppViewContainer"] label,
     [data-testid="stAppViewContainer"] h1, [data-testid="stAppViewContainer"] h2,
-    [data-testid="stAppViewContainer"] h3 { text-align: right; }
+    [data-testid="stAppViewContainer"] h3, [data-testid="stAppViewContainer"] h4,
+    [data-testid="stAppViewContainer"] h5, [data-testid="stAppViewContainer"] h6,
+    [data-testid="stAppViewContainer"] li { text-align: right; }
     </style>"""
 
 

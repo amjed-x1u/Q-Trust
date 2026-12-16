@@ -224,7 +224,12 @@ def soft_css():
         background: {g['ground']} !important; border: 0 !important; border-radius: 999px !important;
         box-shadow: {up_sm} !important; color: {g['text']} !important;
     }}
-    .stButton > button[kind^="primary"], .stFormSubmitButton > button[kind^="primary"] {{ color: {t['accent2']} !important; font-weight: 600; }}
+    /* The main action of a page is a solid red pill (white text, 6.4:1), so the next step is never hard to find */
+    .stButton > button[kind^="primary"], .stFormSubmitButton > button[kind^="primary"] {{
+        background: {t['accent2']} !important; color: #FFFFFF !important; font-weight: 600; }}
+    .stButton > button[kind^="primary"] *, .stFormSubmitButton > button[kind^="primary"] * {{ color: #FFFFFF !important; }}
+    .stButton > button[kind^="primary"]:disabled {{ background: {g['ground']} !important; }}
+    .stButton > button[kind^="primary"]:disabled * {{ color: {g['text']} !important; opacity: 0.55; }}
     .stButton > button:hover, .stFormSubmitButton > button:hover, [data-testid="stPageLink"] a:hover {{
         box-shadow: {up_sm}, 0 0 0 2px {t['glow_soft']} !important; }}
     .stButton > button:active, .stFormSubmitButton > button:active, [data-testid="stPageLink"] a:active {{ box-shadow: {dn} !important; }}

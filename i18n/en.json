@@ -1136,7 +1136,10 @@
     "rq.engine_grok": "Agent engine: Grok (xAI). If Grok is unavailable, the built-in rules decide and the case says so.",
     "dash.agent_title": "AI decision agent",
     "dash.agent_none": "No agent verdict yet in this session. Open a case in the review queue and ask the agent.",
-    "dash.agent_latest": "latest verdict · case {ref}"
+    "dash.agent_latest": "latest verdict · case {ref}",
+    "cust.step1": "1 · Who are you paying?",
+    "cust.step2": "2 · Paste or upload the QR code",
+    "cust.step3": "3 · How much?"
   },
   "scam": {
     "self_name": "English",

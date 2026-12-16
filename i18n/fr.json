@@ -1136,7 +1136,10 @@
     "rq.engine_grok": "Moteur de l'agent : Grok (xAI). Si Grok est indisponible, les règles intégrées décident et le dossier l'indique.",
     "dash.agent_title": "Agent de décision IA",
     "dash.agent_none": "Aucun avis de l'agent dans cette session. Ouvrez un dossier dans la file d'analyse et demandez à l'agent.",
-    "dash.agent_latest": "dernier avis · dossier {ref}"
+    "dash.agent_latest": "dernier avis · dossier {ref}",
+    "cust.step1": "1 · Qui payez-vous ?",
+    "cust.step2": "2 · Collez ou importez le code QR",
+    "cust.step3": "3 · Quel montant ?"
   },
   "scam": {
     "self_name": "Français",
