@@ -920,7 +920,13 @@
     "merch.habit_1": "Only one code on display: remove old and spare stickers.",
     "merch.habit_2": "Never accept a sticker from someone who walks in claiming to be from the bank.",
     "merch.habit_3": "A customer whose screen shows another name must not confirm: ask them to show you.",
-    "merch.habit_4": "Check the sticker after closing, cleaning or any work near the counter."
+    "merch.habit_4": "Check the sticker after closing, cleaning or any work near the counter.",
+    "shell.view_label": "View",
+    "shell.view_user": "Customer",
+    "shell.view_admin": "Bank admin",
+    "shell.view_help": "Customer: what a payer or a shop uses. Bank admin: analysts, management and the model. Not a login.",
+    "shell.view_user_help": "Pay with a QR code, and check your shop's sticker.",
+    "shell.view_admin_help": "Assess payments, review the queue, read the decision log and the model."
   },
   "scam": {
     "self_name": "English",

@@ -920,7 +920,13 @@
     "merch.habit_1": "Un seul code affiché : retirez les anciens autocollants et ceux de rechange.",
     "merch.habit_2": "N'acceptez jamais un autocollant apporté par quelqu'un qui se dit envoyé par la banque.",
     "merch.habit_3": "Un client dont l'écran affiche un autre nom ne doit pas confirmer : demandez-lui de vous montrer.",
-    "merch.habit_4": "Vérifiez l'autocollant après la fermeture, le ménage ou tout travail près du comptoir."
+    "merch.habit_4": "Vérifiez l'autocollant après la fermeture, le ménage ou tout travail près du comptoir.",
+    "shell.view_label": "Vue",
+    "shell.view_user": "Client",
+    "shell.view_admin": "Admin banque",
+    "shell.view_help": "Client : ce qu'utilisent un payeur ou un commerce. Admin banque : analystes, direction et modèle. Ce n'est pas une connexion.",
+    "shell.view_user_help": "Payer avec un QR code, et vérifier l'autocollant de votre commerce.",
+    "shell.view_admin_help": "Évaluer les paiements, traiter la file, lire le journal et le modèle."
   },
   "scam": {
     "self_name": "Français",

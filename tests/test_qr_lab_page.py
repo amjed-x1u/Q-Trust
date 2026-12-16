@@ -13,6 +13,7 @@ APP = os.path.join(ROOT, "streamlit_app.py")
 
 def test_attack_simulation_shows_block_from_qr_and_risk_model():
     at = AppTest.from_file(APP, default_timeout=180)
+    at.session_state["view_mode"] = "admin"  # the QR lab is in the bank admin view
     at.run()
     at.switch_page("app_pages/qr_lab.py")
     at.run()

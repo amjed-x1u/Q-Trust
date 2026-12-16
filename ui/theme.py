@@ -1,29 +1,29 @@
-"""Q-TRUST design tokens and the dark security theme (Interface A).
+"""Q-TRUST design tokens and the light theme (white surfaces, slate primary actions).
 
 One source of truth for colours, radii, spacing and type. ui.common.theme_css() and DECISION_COLORS read
 from here, and .streamlit/config.toml mirrors the base colours. Change a value here, not on a page.
 
-Colour meaning: teal is the primary action colour. Red is used only for genuine security alerts (BLOCK,
+Colour meaning: slate is the primary action colour. Red is used only for genuine security alerts (BLOCK,
 failed integrity checks). Amber means review, blue means confirm, green means low risk.
 """
 
 TOKENS = {
-    "bg": "#0B1220",          # primary background
-    "bg2": "#0F172A",         # secondary background
-    "sidebar": "#0A1020",     # sidebar background
-    "card": "#111C2E",        # card background
-    "elevated": "#17243A",    # elevated surface (hover, selected rows)
-    "accent": "#14B8A6",      # primary action (teal)
-    "accent2": "#22D3EE",     # secondary accent (cyan), charts and highlights
-    "text": "#F8FAFC",        # primary text
-    "text2": "#94A3B8",       # secondary text (7:1 on card)
-    "muted": "#64748B",       # muted text: captions and decoration only, not body text (3.5:1 on card)
-    "border": "#263449",
-    "success": "#22C55E",
-    "warning": "#F59E0B",
-    "danger": "#EF4444",
-    "info": "#38BDF8",
-    "on_accent": "#0B1220",   # text on teal buttons (white on teal fails contrast; dark passes)
+    "bg": "#FFFFFF",          # primary background (white)
+    "bg2": "#F8FAFC",         # secondary background
+    "sidebar": "#F4F6F9",     # sidebar background
+    "card": "#FFFFFF",        # card background
+    "elevated": "#F1F5F9",    # elevated surface (hover, selected rows)
+    "accent": "#1E293B",      # primary action (neutral slate, white text: 14:1)
+    "accent2": "#475569",     # secondary accent (slate), charts and highlights
+    "text": "#0F172A",        # primary text (18:1 on white)
+    "text2": "#475569",       # secondary text (7.6:1 on white)
+    "muted": "#64748B",       # muted text: captions and decoration (4.8:1 on white)
+    "border": "#E2E8F0",
+    "success": "#15803D",     # text-safe green (5.0:1 on white)
+    "warning": "#B45309",     # text-safe amber (5.0:1 on white)
+    "danger": "#B91C1C",      # text-safe red (6.5:1 on white)
+    "info": "#1D4ED8",        # confirm (5.2:1 on white)
+    "on_accent": "#FFFFFF",   # text on primary buttons
 }
 
 RADIUS = {"control": "10px", "card": "16px", "pill": "999px"}
@@ -45,7 +45,7 @@ DECISION_COLORS = {
 
 
 def theme_css():
-    """Dark security dashboard: flat surfaces, solid primary button, no decorative gradients or glows."""
+    """Light theme: white surfaces, flat cards, solid slate primary button, no gradients or glows."""
     t = TOKENS
     return f"""<style>
     :root {{

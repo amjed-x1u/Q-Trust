@@ -25,16 +25,25 @@ st.markdown(
 )
 st.markdown(theme_css() + direction_css(ui_lang()), unsafe_allow_html=True)
 
-# Sidebar groups. Every entry is an existing page file; no page is created for the shell.
-pages = {
+# Two separate interfaces over the same pages. "Customer" is what a payer or a shop uses. "Bank admin" is the
+# analyst and management side. This is a layout separation, not a login: no access control is implied.
+user_pages = {
+    t("nav.main"): [
+        st.Page("app_pages/customer_qr.py", title=t("nav.customer_qr"), icon=":material/qr_code_scanner:",
+                default=True),
+        st.Page("app_pages/merchant_selfcheck.py", title=t("nav.merchant"), icon=":material/storefront:"),
+    ],
+    t("nav.settings"): [
+        st.Page("app_pages/settings_about.py", title=t("nav.about"), icon=":material/settings:"),
+    ],
+}
+admin_pages = {
     t("nav.main"): [
         st.Page("app_pages/dashboard.py", title=t("nav.dashboard"), icon=":material/dashboard:", default=True),
     ],
     t("nav.security"): [
         st.Page("app_pages/assess_payment.py", title=t("nav.assess"), icon=":material/analytics:"),
         st.Page("app_pages/hard_case.py", title=t("nav.hard_case"), icon=":material/psychology_alt:"),
-        st.Page("app_pages/customer_qr.py", title=t("nav.customer_qr"), icon=":material/qr_code_scanner:"),
-        st.Page("app_pages/merchant_selfcheck.py", title=t("nav.merchant"), icon=":material/storefront:"),
         st.Page("app_pages/qr_lab.py", title=t("nav.qr_lab"), icon=":material/qr_code_2:"),
     ],
     t("nav.management"): [
@@ -59,9 +68,14 @@ pages = {
 with st.sidebar:
     st.markdown("### Q-TRUST")
     st.caption(t("shell.brand_sub"))
+    _view = st.segmented_control(
+        t("shell.view_label"), ["user", "admin"], default="user", key="view_mode",
+        format_func=lambda v: t("shell.view_user") if v == "user" else t("shell.view_admin"),
+        help=t("shell.view_help"), width="stretch") or "user"
+    st.caption(t("shell.view_user_help") if _view == "user" else t("shell.view_admin_help"))
     st.toggle(t("shell.presentation"), key="presentation_mode", help=t("shell.presentation_help"))
 
-nav = st.navigation(pages)
+nav = st.navigation(user_pages if _view == "user" else admin_pages)
 
 # Top bar: breadcrumb, system status from the real engine, and the language selector.
 try:
