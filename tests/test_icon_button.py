@@ -34,3 +34,45 @@ def test_icon_button_renders_with_its_tooltip_and_no_warnings(tmp_path):
     assert at.button[0].proto.help == "Add"
     at.button[0].click().run()
     assert any("pressed 1" in m.value for m in at.markdown)
+
+
+
+
+def _app_css(view):
+    at = AppTest.from_file(os.path.join(config.ROOT, "streamlit_app.py"), default_timeout=180)
+    at.session_state["view_mode"] = view
+    at.run()
+    assert not at.exception
+    return " ".join(m.value for m in at.markdown)
+
+
+def test_admin_css_is_glass_with_red_glow():
+    css = theme.admin_css()
+    assert css.startswith("<style>") and css.rstrip().endswith("</style>")
+    assert "rgba(220,38,38" in css and "linear-gradient" in css
+    assert 'button[data-baseweb="tab"][aria-selected="true"]' in css
+
+
+def test_admin_styles_load_only_in_the_admin_view():
+    marker = 'button[data-baseweb="tab"][aria-selected="true"]'
+    assert marker in _app_css("admin")
+    assert marker not in _app_css("user")
+
+
+def test_new_session_on_an_admin_address_starts_in_the_admin_view():
+    from ui.common import initial_view
+    admin = {"dashboard", "model_qrsim", "review_queue"}
+    assert initial_view("http://localhost:8501/model_qrsim", admin) == "admin"
+    assert initial_view("http://localhost:8501/review_queue/", admin) == "admin"
+    assert initial_view("https://host/app/model_qrsim?x=1", admin) == "admin"
+    assert initial_view("http://localhost:8501/", admin) == "user"
+    assert initial_view("http://localhost:8501/customer_qr", admin) == "user"
+    assert initial_view(None, admin) == "user"
+
+
+def test_a_fresh_session_without_an_address_starts_as_customer():
+    at = AppTest.from_file(os.path.join(config.ROOT, "streamlit_app.py"), default_timeout=180)
+    at.run()
+    assert not at.exception
+    assert at.session_state["view_mode"] == "user"
+    assert [w.value for w in at.warning] == []

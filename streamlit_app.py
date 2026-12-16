@@ -9,7 +9,7 @@ The model is trained on SYNTHETIC data. APPROVE, REVIEW and BLOCK are recommenda
 import streamlit as st
 
 import qtrust.i18n as qtrust_i18n
-from ui.common import direction_css, get_engine, init_state, t, theme_css, ui_lang
+from ui.common import admin_css, direction_css, get_engine, init_state, initial_view, t, theme_css, ui_lang
 
 st.set_page_config(page_title="Q-TRUST · QR payment risk", page_icon=":material/shield:",
                    layout="wide", initial_sidebar_state="auto")
@@ -65,17 +65,25 @@ admin_pages = {
     ],
 }
 
+# A new session opened on an admin page's address (bookmark, refresh) starts in the admin view, so the page is found.
+_user_paths = {p.url_path for group in user_pages.values() for p in group}
+_admin_only = {p.url_path for group in admin_pages.values() for p in group} - _user_paths
+if "view_mode" not in st.session_state:
+    st.session_state["view_mode"] = initial_view(st.context.url, _admin_only)
+
 with st.sidebar:
     st.markdown("### Q-TRUST")
     st.caption(t("shell.brand_sub"))
     _view = st.segmented_control(
-        t("shell.view_label"), ["user", "admin"], default="user", key="view_mode",
+        t("shell.view_label"), ["user", "admin"], key="view_mode",
         format_func=lambda v: t("shell.view_user") if v == "user" else t("shell.view_admin"),
         help=t("shell.view_help"), width="stretch") or "user"
     st.caption(t("shell.view_user_help") if _view == "user" else t("shell.view_admin_help"))
     st.toggle(t("shell.presentation"), key="presentation_mode", help=t("shell.presentation_help"))
 
 nav = st.navigation(user_pages if _view == "user" else admin_pages)
+if _view == "admin":
+    st.markdown(admin_css(), unsafe_allow_html=True)  # glass panels and red glow, admin view only
 
 # Top bar: breadcrumb, system status from the real engine, and the language selector.
 try:

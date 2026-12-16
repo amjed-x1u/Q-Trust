@@ -138,3 +138,17 @@ def icon_button(icon, *, key, help, disabled=False, on_click=None, args=None):
     with st.container(key=f"q_icon_{key}"):
         return st.button("", icon=icon, key=f"icon_btn_{key}", help=help, disabled=disabled,
                          on_click=on_click, args=args)
+
+
+def admin_css():
+    """Glass and red-glow styles for the Bank admin view. The values live in ui/theme.py."""
+    return _theme.admin_css()
+
+
+def initial_view(url, admin_paths):
+    """The sidebar View a new session starts in: "admin" when the address asks for a page that only the
+    Bank admin view lists (a bookmark or a refresh on an admin page), else "user"."""
+    from urllib.parse import urlparse
+
+    path = urlparse(url or "").path.strip("/").split("/")[-1]
+    return "admin" if path and path in set(admin_paths) else "user"

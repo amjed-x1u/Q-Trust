@@ -122,3 +122,58 @@ def theme_css():
     div[class*="st-key-q_icon_"] button:disabled {{ opacity: 0.4; box-shadow: none; }}
     div[class*="st-key-q_icon_"] button span[data-testid="stIconMaterial"] {{ font-size: 22px; }}
     </style>"""
+
+
+def admin_css():
+    """Bank admin view only: light glass surfaces with a soft red glow, after the reference picture.
+
+    White stays the ground. Cards, metrics, inputs, tabs and expanders get a white-to-mist gradient, a hairline
+    border and a red halo under the bottom edge; buttons become pills. Loaded by streamlit_app.py only when the
+    sidebar View is "Bank admin", so the customer view keeps its plainer look."""
+    t = TOKENS
+    glass = "linear-gradient(180deg, #FFFFFF 0%, #F6F8FB 100%)"
+    halo = "0 10px 24px -14px rgba(220,38,38,0.45), 0 1px 0 rgba(255,255,255,0.9) inset"
+    halo_hover = "0 14px 30px -12px rgba(220,38,38,0.60), 0 1px 0 rgba(255,255,255,0.9) inset"
+    focus = f"0 0 0 3px {t['glow_soft']}, 0 0 14px rgba(220,38,38,0.35)"
+    return f"""<style>
+    /* Cards and metrics: glass panels with a red halo underneath */
+    [data-testid="stMetric"],
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div > [data-testid="stVerticalBlock"]) {{
+        background: {glass}; border: 1px solid {t['border']} !important; border-radius: 18px;
+        box-shadow: {halo}; transition: box-shadow 0.2s ease;
+    }}
+    [data-testid="stMetric"]:hover {{ box-shadow: {halo_hover}; }}
+    /* Buttons: pills; secondary ones are glass with a red glow on hover */
+    .stButton > button, .stFormSubmitButton > button, .stDownloadButton > button {{ border-radius: 999px; }}
+    .stButton > button:not([kind="primary"]), .stFormSubmitButton > button:not([kind="primary"]),
+    .stDownloadButton > button {{
+        background: {glass}; border: 1px solid {t['border']}; box-shadow: 0 1px 2px rgba(15,23,42,0.06);
+    }}
+    .stButton > button:not([kind="primary"]):hover, .stFormSubmitButton > button:not([kind="primary"]):hover,
+    .stDownloadButton > button:hover {{ border-color: {t['accent']}; box-shadow: {focus}; color: {t['text']}; }}
+    /* Inputs, selects and text areas: rounded glass fields that glow red when focused */
+    [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"] {{
+        border-radius: 12px !important; background: {glass} !important;
+        box-shadow: 0 8px 18px -14px rgba(220,38,38,0.40);
+    }}
+    [data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within,
+    [data-baseweb="textarea"]:focus-within {{ border-color: {t['accent']} !important; box-shadow: {focus}; }}
+    /* Tabs: one rounded bar; the selected tab is red with a glowing underline */
+    [data-baseweb="tab-list"] {{
+        background: {glass}; border: 1px solid {t['border']}; border-radius: 14px; padding: 4px 6px; gap: 4px;
+    }}
+    button[data-baseweb="tab"] {{ border-radius: 10px; padding: 6px 14px; }}
+    button[data-baseweb="tab"][aria-selected="true"] {{
+        color: {t['accent']}; background: rgba(220,38,38,0.06);
+        box-shadow: 0 8px 14px -10px rgba(220,38,38,0.70);
+    }}
+    [data-baseweb="tab-highlight"] {{ background-color: {t['accent']}; box-shadow: 0 0 10px rgba(220,38,38,0.7); }}
+    [data-baseweb="tab-border"] {{ display: none; }}
+    /* Expanders and alerts: glass panels */
+    [data-testid="stExpander"] details {{
+        background: {glass}; border: 1px solid {t['border']}; border-radius: 14px; box-shadow: {halo};
+    }}
+    [data-testid="stAlert"] {{ border-radius: 14px; box-shadow: 0 8px 20px -16px rgba(15,23,42,0.35); }}
+    /* Data tables: rounded frame */
+    [data-testid="stDataFrame"] {{ border-radius: 14px; overflow: hidden; box-shadow: {halo}; }}
+    </style>"""
