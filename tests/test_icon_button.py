@@ -62,6 +62,19 @@ def test_glass_styles_load_in_both_views_and_customer_extras_only_for_customers(
     assert card in user and card not in admin
 
 
+def test_soft_neumorphic_style_loads_only_in_the_admin_view():
+    marker = "#E3E8EF"
+    admin, user = _app_css("admin"), _app_css("user")
+    assert marker in admin and marker not in user
+
+
+def test_soft_css_has_raised_and_pressed_surfaces():
+    css = theme.soft_css()
+    assert css.startswith("<style>") and css.rstrip().endswith("</style>")
+    assert "inset 5px 5px 10px" in css and "9px 9px 18px" in css
+    assert '[data-testid="stSidebarNavLink"][aria-current="page"]' in css
+
+
 def test_customer_css_styles_the_card_and_chips():
     css = theme.customer_css()
     assert css.startswith("<style>") and css.rstrip().endswith("</style>")

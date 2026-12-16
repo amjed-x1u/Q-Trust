@@ -48,3 +48,24 @@ def test_model_page_says_the_data_is_synthetic():
     at.run()
     text = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
     assert "synthetic" in text.lower()
+
+
+def test_dashboard_shows_the_agent_engine_and_latest_verdict(monkeypatch):
+    from qtrust import agent
+    from qtrust.engine import QRSimEngine
+    from qtrust.history import HistoryStore
+    from qtrust.workflow import new_store, record_agent_decision, record_assessment
+    monkeypatch.delenv("QTRUST_AGENT_ENGINE", raising=False)
+    engine = QRSimEngine(history=HistoryStore(":memory:"))
+    tx = engine.validate({"payer_id": "P-T1", "receiver_id": "R-T1", "amount": 180000.0, "category": "p2p", "is_p2p": True, "payer_balance_dzd": 182000.0,
+                          "receiver_account_age_days": 1, "device_age_days": 1})
+    store = new_store()
+    case = record_assessment(store, engine.assess(tx))
+    out = agent.decide(case, engine="rules")
+    record_agent_decision(store, case["ref"], out["decision"], out["rationale"], out["source"], "human")
+    at = AppTest.from_file(os.path.join(PAGE_DIR, "dashboard.py"), default_timeout=180)
+    at.session_state["store"] = store
+    at.run()
+    assert _exceptions(at) == []
+    text = " ".join(m.value for m in at.markdown) + " ".join(c.value for c in at.caption)
+    assert "built-in rules" in text and case["ref"] in text and "Decided by: rules" in text

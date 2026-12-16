@@ -1133,7 +1133,10 @@
     "dash.session": "This session",
     "dash.empty_title": "No payments assessed yet",
     "dash.empty_body": "Charts and the activity table appear here after the first assessment in this session.",
-    "rq.engine_grok": "Agent engine: Grok (xAI). If Grok is unavailable, the built-in rules decide and the case says so."
+    "rq.engine_grok": "Agent engine: Grok (xAI). If Grok is unavailable, the built-in rules decide and the case says so.",
+    "dash.agent_title": "AI decision agent",
+    "dash.agent_none": "No agent verdict yet in this session. Open a case in the review queue and ask the agent.",
+    "dash.agent_latest": "latest verdict · case {ref}"
   },
   "scam": {
     "self_name": "English",

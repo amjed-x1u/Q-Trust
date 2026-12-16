@@ -13,7 +13,7 @@ import pandas as pd
 import streamlit as st
 from streamlit.errors import StreamlitPageNotFoundError
 
-from qtrust import security
+from qtrust import agent, security
 from qtrust.i18n import text
 from qtrust.workflow import summary
 from ui.common import DECISION_COLORS, fmt_dzd, get_engine, init_state, load_evaluation, pct, t, ui_lang
@@ -78,6 +78,26 @@ with g3, st.container(border=True, key="dash_glance_log"):
     st.markdown(f"### {t('dash.glance_log_ok') if log_ok else t('dash.glance_log_bad')}")
     st.caption(t("dash.glance_log_note"))
     _link("app_pages/incident_history.py", t("nav.decision_log"), ":material/arrow_forward:")
+
+# ---- AI decision agent: which engine decides, and its latest verdict in this session
+with st.container(border=True, key="dash_agent"):
+    h1, h2 = st.columns([3, 2], vertical_alignment="center")
+    with h1:
+        st.markdown(f":material/smart_toy: **{t('dash.agent_title')}**")
+        st.caption(t("rq.engine_" + agent.engine_name()))
+    with h2:
+        _link("app_pages/review_queue.py", t("rq.ask_agent"), ":material/arrow_forward:")
+    verdicts = sorted((c for c in cases if c.get("agent")), key=lambda c: c["agent"]["timestamp_utc"], reverse=True)
+    if not verdicts:
+        st.caption(t("dash.agent_none"))
+    else:
+        last = verdicts[0]
+        verdict = last["agent"]["decision"]
+        colour = {"APPROVE": "green", "REVIEW": "orange", "BLOCK": "red"}.get(verdict, "gray")
+        st.markdown(f":{colour}-badge[{verdict}] {t('dash.agent_latest', ref=last['ref'])}")
+        for reason in last["agent"]["rationale"][:3]:
+            st.markdown(f"- {reason}")
+        st.caption(t("rq.agent_source", source=last["agent"]["source"]))
 
 # ---- Quick actions
 q1, q2, q3 = st.columns(3)

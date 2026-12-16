@@ -1133,7 +1133,10 @@
     "dash.session": "Cette session",
     "dash.empty_title": "Aucun paiement évalué pour l'instant",
     "dash.empty_body": "Les graphiques et le tableau d'activité apparaissent ici après la première évaluation de cette session.",
-    "rq.engine_grok": "Moteur de l'agent : Grok (xAI). Si Grok est indisponible, les règles intégrées décident et le dossier l'indique."
+    "rq.engine_grok": "Moteur de l'agent : Grok (xAI). Si Grok est indisponible, les règles intégrées décident et le dossier l'indique.",
+    "dash.agent_title": "Agent de décision IA",
+    "dash.agent_none": "Aucun avis de l'agent dans cette session. Ouvrez un dossier dans la file d'analyse et demandez à l'agent.",
+    "dash.agent_latest": "dernier avis · dossier {ref}"
   },
   "scam": {
     "self_name": "Français",

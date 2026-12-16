@@ -187,6 +187,67 @@ def admin_css():
     </style>"""
 
 
+SOFT = {"ground": "#E3E8EF", "dark": "#C2CAD6", "light": "#FFFFFF", "text": "#1F2937", "muted": "#4B5565"}
+
+
+def soft_css():
+    """Admin view: soft neumorphic surfaces on one grey-blue ground (the "Neumorphism AI dashboard" design).
+
+    Loaded after admin_css() in the admin view only, so it overrides the glass look there; the customer view
+    keeps its white glass. Panels look raised (a dark shadow down-right, a white one up-left); fields, tracks
+    and the selected sidebar page look pressed in. Red stays the one accent, for what matters now.
+    Colours pass contrast on the ground: text 13:1, muted text 6:1, red #B91C1C 5:1."""
+    t, g = TOKENS, SOFT
+    up = f"9px 9px 18px {g['dark']}, -9px -9px 18px {g['light']}"
+    up_sm = f"5px 5px 10px {g['dark']}, -5px -5px 10px {g['light']}"
+    dn = f"inset 5px 5px 10px {g['dark']}, inset -5px -5px 10px {g['light']}"
+    return f"""<style>
+    /* One ground for the whole admin view */
+    [data-testid="stApp"], [data-testid="stHeader"], [data-testid="stSidebar"] > div:first-child,
+    [data-testid="stBottomBlockContainer"] {{ background: {g['ground']} !important; }}
+    [data-testid="stSidebar"] {{ border-right: 0 !important; box-shadow: {up}; }}
+    /* Sidebar pages: soft pills; the open page is pressed in and red */
+    [data-testid="stSidebarNavLink"] {{ border-radius: 14px; }}
+    [data-testid="stSidebarNavLink"][aria-current="page"] {{ background: {g['ground']} !important; box-shadow: {dn}; }}
+    [data-testid="stSidebarNavLink"][aria-current="page"] span {{ color: {t['accent2']} !important; font-weight: 600; }}
+    /* Panels and metrics: raised */
+    [data-testid="stMetric"], [data-testid="stLayoutWrapper"] > [data-testid="stVerticalBlock"],
+    div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div > [data-testid="stVerticalBlock"]),
+    [data-testid="stExpander"] details, .q-dash-hero {{
+        background: {g['ground']} !important; border: 0 !important; border-radius: 22px; box-shadow: {up} !important;
+    }}
+    [data-testid="stMetric"]:hover {{ box-shadow: {up} !important; }}
+    .q-dash-hero {{ border-top: 0 !important; }}
+    [data-testid="stLayoutWrapper"] > div.st-key-dash_empty {{ box-shadow: {dn} !important; }}
+    /* Buttons and page links: raised pills that press in; the main button keeps the red */
+    .stButton > button, .stFormSubmitButton > button, .stDownloadButton > button, [data-testid="stPageLink"] a {{
+        background: {g['ground']} !important; border: 0 !important; border-radius: 999px !important;
+        box-shadow: {up_sm} !important; color: {g['text']} !important;
+    }}
+    .stButton > button[kind^="primary"], .stFormSubmitButton > button[kind^="primary"] {{ color: {t['accent2']} !important; font-weight: 600; }}
+    .stButton > button:hover, .stFormSubmitButton > button:hover, [data-testid="stPageLink"] a:hover {{
+        box-shadow: {up_sm}, 0 0 0 2px {t['glow_soft']} !important; }}
+    .stButton > button:active, .stFormSubmitButton > button:active, [data-testid="stPageLink"] a:active {{ box-shadow: {dn} !important; }}
+    .stButton > button:disabled {{ box-shadow: {dn} !important; }}
+    /* Fields, tabs and segmented controls: pressed-in tracks; the chosen item is raised */
+    [data-baseweb="input"], [data-baseweb="select"] > div, [data-baseweb="textarea"],
+    [data-testid="stSelectbox"] div:has(> input), [data-testid="stMultiSelect"] div:has(> input) {{
+        background: {g['ground']} !important; border: 0 !important; box-shadow: {dn} !important; border-radius: 14px !important;
+    }}
+    [data-baseweb="input"] input, [data-baseweb="textarea"] textarea, [data-baseweb="base-input"] {{ background: transparent !important; }}
+    [data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within, [data-baseweb="textarea"]:focus-within {{
+        box-shadow: {dn}, 0 0 0 2px {t['accent']} !important; }}
+    [data-baseweb="tab-list"] {{ background: {g['ground']}; border: 0; box-shadow: {dn}; border-radius: 16px; }}
+    button[data-baseweb="tab"][aria-selected="true"] {{ background: {g['ground']}; box-shadow: {up_sm}; color: {t['accent2']}; }}
+    [data-baseweb="tab-highlight"] {{ display: none; }}
+    [data-testid="stButtonGroup"] div:has(> button) {{ background: {g['ground']}; border-radius: 999px; box-shadow: {dn}; padding: 4px; gap: 4px; }}
+    [data-testid="stButtonGroup"] button {{ background: transparent !important; border: 0 !important; border-radius: 999px !important; }}
+    [data-testid="stButtonGroup"] button[aria-checked="true"] {{ background: {g['ground']} !important; box-shadow: {up_sm}; color: {t['accent2']} !important; }}
+    /* Tables: a raised frame */
+    [data-testid="stDataFrame"] {{ border-radius: 16px; box-shadow: {up}; }}
+    </style>"""
+
+
 def customer_css():
     """Customer view extras on top of admin_css(): the payment card, the warning-sign chips, the scam warning.
 

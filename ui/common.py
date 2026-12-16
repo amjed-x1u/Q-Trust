@@ -145,6 +145,11 @@ def admin_css():
     return _theme.admin_css()
 
 
+def soft_css():
+    """Neumorphic surfaces for the admin view (see ui/theme.py)."""
+    return _theme.soft_css()
+
+
 def customer_css():
     """Customer-view extras (payment card, warning chips). The values live in ui/theme.py."""
     return _theme.customer_css()
