@@ -6,9 +6,10 @@ records "Confirmed fraud" here. "Legitimate" records a false alarm. Every action
 import pandas as pd
 import streamlit as st
 
-from qtrust.workflow import (CONFIRMED_FRAUD, ESCALATED, FINAL_STATUSES, LEGITIMATE, MAX_REASON_CHARS,
-                             WorkflowError, append_decision_log, apply_disposition, can_transition, queue,
-                             summary)
+from qtrust import agent
+from qtrust.workflow import (AGENT_STATUSES, CONFIRMED_FRAUD, ESCALATED, FINAL_STATUSES, LEGITIMATE, MAX_REASON_CHARS,
+                             OPEN, WorkflowError, agent_decided, append_decision_log, apply_disposition,
+                             can_transition, queue, record_agent_decision, summary)
 from ui_common import decision_badge, fmt_dzd, fmt_score, init_state, t
 
 
@@ -21,6 +22,36 @@ st.title(t("rq.title"))
 st.caption(t("rq.caption"))
 
 store = st.session_state["store"]
+
+
+def run_agent(case, mode):
+    """Ask the decision agent about one case and record the result (recommendation or applied decision)."""
+    out = agent.decide(case)
+    record_agent_decision(store, case["ref"], out["decision"], out["rationale"], out["source"], mode)
+    append_decision_log(store["audit"][-1])
+
+
+# ------------------------------------------------------------------ who is in control
+with st.container(border=True):
+    st.markdown(f"**{t('rq.control_title')}**")
+    mode = st.segmented_control(t("rq.control_title"), options=["human", "agent"], default="human",
+                                format_func=lambda m: t("rq.mode_" + m), key="agent_mode",
+                                label_visibility="collapsed") or "human"
+    st.caption(t("rq.mode_help_" + mode))
+    st.caption(t("rq.engine_" + agent.engine_name()))
+
+if mode == "agent":
+    # Agent in control: every open case without an agent-mode decision is decided now (a human-mode
+    # recommendation is re-run in agent mode). REVIEW stays with a human and is not asked again.
+    pending = [c for c in queue(store)
+               if c["status"] == OPEN and (c.get("agent") or {}).get("mode") != "agent"]
+    for c in pending:
+        try:
+            run_agent(c, "agent")
+        except WorkflowError as e:
+            st.session_state["queue_error"] = str(e)
+    if pending:
+        st.toast(t("rq.agent_auto_done", n=len(pending)), icon=":material/smart_toy:")
 s = summary(store)
 k1, k2, k3, k4 = st.columns(4)
 k1.metric(t("rq.k_flagged"), s["decisions"]["REVIEW"] + s["decisions"]["BLOCK"], border=True,
@@ -30,7 +61,7 @@ k3.metric(t("rq.k_false"), s["legitimate"], border=True)
 k4.metric(t("rq.k_waiting"), s["open"] + s["escalated"], border=True)
 st.caption(t("rq.session_note"))
 
-open_cases = queue(store)
+open_cases = queue(store) + agent_decided(store)  # agent-decided cases stay open to a human override
 if not open_cases:
     st.info(t("rq.empty"), icon=":material/inbox:")
 else:
@@ -52,6 +83,27 @@ else:
     if not case.get("reasons"):
         st.caption(t("rq.no_signal"))
     st.caption(case["explanation"])
+
+    # ------------------------------------------------------------------ the agent's view of this case
+    with st.container(border=True):
+        st.markdown(f"**{t('rq.agent_box_title')}**")
+        verdict = case.get("agent")
+        if verdict:
+            state = t("rq.agent_applied") if verdict["applied"] else t("rq.agent_recommended")
+            st.markdown(decision_badge(verdict["decision"]) + f"  ·  {state}")
+            for line in verdict["rationale"]:
+                st.write("- " + line)
+            st.caption(t("rq.agent_source", source=verdict["source"]))
+        else:
+            st.caption(t("rq.agent_none"))
+        if current == OPEN and st.button(t("rq.ask_agent"), key=f"ask_agent_{ref}", icon=":material/smart_toy:"):
+            try:
+                run_agent(case, "human")  # human in control here: a recommendation only
+            except WorkflowError as e:
+                st.session_state["queue_error"] = str(e)
+            st.rerun()
+        if current in AGENT_STATUSES:
+            st.caption(t("rq.agent_override_note"))
 
     st.markdown(f"**{t('rq.disposition')}**")
     reason = st.text_area(t("rq.reason"), key=f"reason_{ref}", max_chars=MAX_REASON_CHARS,

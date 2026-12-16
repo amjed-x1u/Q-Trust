@@ -14,6 +14,9 @@ Status model
   ESCALATED        Sent for second review. Still in the queue; distinct label from OPEN.
   CONFIRMED_FRAUD  Final. Set only by an analyst.
   LEGITIMATE       Final. Set only by an analyst.
+  AGENT_APPROVED   The decision agent released the payment (agent-in-control mode). An analyst can override.
+  AGENT_BLOCKED    The decision agent held the payment (agent-in-control mode). An analyst can override.
+                   An agent BLOCK is a hold, not a confirmed fraud: only an analyst confirms fraud.
 
 Persistence: the Streamlit app keeps these objects in st.session_state. That state lasts only
 while the browser session runs. It is NOT permanent storage; the UI says so.
@@ -26,17 +29,24 @@ OPEN = "OPEN"
 ESCALATED = "ESCALATED"
 CONFIRMED_FRAUD = "CONFIRMED_FRAUD"
 LEGITIMATE = "LEGITIMATE"
+AGENT_APPROVED = "AGENT_APPROVED"
+AGENT_BLOCKED = "AGENT_BLOCKED"
 
 STATUS_LABELS = {
     OPEN: "Awaiting Initial Review",
     ESCALATED: "Escalated (Second Review)",
     CONFIRMED_FRAUD: "Confirmed Fraud",
     LEGITIMATE: "Legitimate",
+    AGENT_APPROVED: "Approved by agent",
+    AGENT_BLOCKED: "Blocked by agent (hold)",
 }
 # Analyst Dispositions are the only way to leave OPEN or ESCALATED.
 ANALYST_ACTIONS = (CONFIRMED_FRAUD, LEGITIMATE, ESCALATED)
 FINAL_STATUSES = frozenset({CONFIRMED_FRAUD, LEGITIMATE})
 QUEUE_STATUSES = frozenset({OPEN, ESCALATED})
+AGENT_STATUSES = frozenset({AGENT_APPROVED, AGENT_BLOCKED})
+AGENT_MODES = ("human", "agent")  # human: agent recommends only; agent: agent's APPROVE/BLOCK is applied
+AGENT_DECISIONS = ("APPROVE", "REVIEW", "BLOCK")
 
 # Transition policy: current status -> statuses an analyst may move it to.
 # Final statuses have no outgoing transitions. Repeating the current status is not a transition.
@@ -45,7 +55,12 @@ TRANSITIONS = {
     ESCALATED: frozenset({CONFIRMED_FRAUD, LEGITIMATE}),
     CONFIRMED_FRAUD: frozenset(),
     LEGITIMATE: frozenset(),
+    # An analyst can always override an agent decision.
+    AGENT_APPROVED: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
+    AGENT_BLOCKED: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
 }
+# What the agent itself may do in agent-in-control mode: only act on a case no human has touched yet.
+AGENT_TRANSITIONS = {OPEN: {"APPROVE": AGENT_APPROVED, "BLOCK": AGENT_BLOCKED}}
 
 REF_PATTERN = re.compile(r"^TX-[0-9A-F]{10}$")
 MAX_REASON_CHARS = 500
@@ -199,6 +214,42 @@ def apply_disposition(store, ref, action, reason=""):
     store["audit"].append(audit_entry(case, event=event, ts=ts, from_status=current,
                                       to_status=action, reason=reason))
     return case
+
+
+def record_agent_decision(store, ref, decision, rationale, source, mode):
+    """Record the decision agent's output on a case and append one audit event.
+
+    mode "human": the decision is a recommendation; the case status does not change (event AGENT_RECOMMENDATION).
+    mode "agent": an APPROVE or BLOCK on an OPEN case is applied as AGENT_APPROVED / AGENT_BLOCKED
+                  (event AGENT_DECISION). REVIEW, or a case a human already handled, leaves the status unchanged.
+    The full rationale stays on the case (in memory). The audit line keeps only a short summary, so it holds
+    no amounts or identifiers.
+    """
+    case = get_case(store, ref)
+    if decision not in AGENT_DECISIONS:
+        raise InvalidAction(f"Unknown agent decision: {decision!r}.")
+    if mode not in AGENT_MODES:
+        raise InvalidAction(f"Unknown control mode: {mode!r}.")
+    ts = utc_now_iso()
+    current = case["status"]
+    target = AGENT_TRANSITIONS.get(current, {}).get(decision) if mode == "agent" else None
+    applied = target is not None
+    case["agent"] = {"decision": decision, "rationale": list(rationale), "source": source, "mode": mode,
+                     "applied": applied, "timestamp_utc": ts}
+    if applied:
+        case["status"] = target
+        case["status_utc"] = ts
+    event = "AGENT_DECISION" if applied else "AGENT_RECOMMENDATION"
+    summary_line = f"agent {decision} ({source}, {mode} in control)"
+    store["audit"].append(audit_entry(case, event=event, ts=ts, from_status=current,
+                                      to_status=case["status"], reason=summary_line))
+    return case
+
+
+def agent_decided(store):
+    """Cases the agent decided in agent-in-control mode and no analyst has overridden yet, newest first."""
+    items = [c for c in store["cases"].values() if c["status"] in AGENT_STATUSES]
+    return sorted(items, key=lambda c: c["status_utc"] or "", reverse=True)
 
 
 def queue(store, include_approved=False):

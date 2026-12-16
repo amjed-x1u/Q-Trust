@@ -70,7 +70,7 @@ def build(df, category_median=None):
     ts_local = df.timestamp
     X["hour"] = ts_local.dt.hour.values
     X["is_night"] = X["hour"] < 6
-    X["is_weekend"] = ts_local.dt.weekday.isin([4, 5]).values   # Friday and Saturday in Algeria
+    X["is_weekend"] = ts_local.dt.day_of_week.isin([4, 5]).values   # Friday and Saturday in Algeria
     X["is_p2p"] = df.is_p2p.values
 
     # receiver

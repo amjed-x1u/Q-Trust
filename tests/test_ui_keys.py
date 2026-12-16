@@ -21,12 +21,14 @@ PAGE_FILES = sorted(ROOT.glob("app_pages/*.py")) + [ROOT / "ui_components.py", R
 DYNAMIC = (
     [f"asm.ev{i}" for i in range(1, 7)]
     + [f"res.word.{d}" for d in ("APPROVE", "VERIFY", "REVIEW", "BLOCK")]
-    + [f"wf.{c}" for c in ("OPEN", "ESCALATED", "CONFIRMED_FRAUD", "LEGITIMATE")]
+    + [f"wf.{c}" for c in ("OPEN", "ESCALATED", "CONFIRMED_FRAUD", "LEGITIMATE", "AGENT_APPROVED", "AGENT_BLOCKED")]
+    + [f"rq.{k}_{m}" for k in ("mode", "mode_help") for m in ("human", "agent")]
+    + [f"rq.engine_{e}" for e in ("rules", "claude")]
     + [f"hc.scenario_{c}" for c in "AB"]
     + [f"hc.desc_{c}" for c in "AB"]
     + [f"cat.{c}" for c in ("bakery", "cafe", "clothes", "electronics", "fuel", "grocery", "p2p", "pharmacy",
                             "restaurant", "telecom", "transport")]
-    + [f"ev.{e}" for e in ("ASSESSED", "DISPOSITION", "ESCALATED")]
+    + [f"ev.{e}" for e in ("ASSESSED", "DISPOSITION", "ESCALATED", "AGENT_DECISION", "AGENT_RECOMMENDATION")]
     + ["mdl.two_risk", "mdl.two_qr", "mdl.two_url"]
     + [f"mdl.lim{i}" for i in range(1, 6)]
 )

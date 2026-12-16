@@ -25,7 +25,8 @@ def test_decision_log_is_append_only_and_has_no_amounts(tmp_path, engine, base_t
     lines = read_decision_log(path=path)
     assert len(lines) == 2
     assert lines[0]["ref"] == case["ref"]
-    text = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
     assert "850" not in text and "PAYER-TEST-01" not in text and "MER-DZ-0001" not in text
 
 

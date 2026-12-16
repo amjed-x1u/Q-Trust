@@ -9,6 +9,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODEL_DIR = os.path.join(ROOT, "model")
 MODEL_PATH = os.path.join(MODEL_DIR, "qrsim_xgb.json")
 META_PATH = os.path.join(MODEL_DIR, "qrsim_xgb_meta.json")
+# Optional: load the model from a Hugging Face model repo (for example "ilvmxua/qtrust-qrsim-xgb") instead of
+# the local model/ folder. Empty = use the local files (default). Files are cached by huggingface_hub.
+MODEL_REPO = os.environ.get("QTRUST_MODEL_REPO", "").strip()
+MODEL_REPO_FILES = ("qrsim_xgb.json", "qrsim_xgb_meta.json")
 REPORTS_DIR = os.path.join(ROOT, "reports")
 
 DATA_DIR = os.path.join(ROOT, "data")

@@ -43,6 +43,7 @@ pages = {
     ],
     t("nav.intelligence"): [
         st.Page("app_pages/model_qrsim.py", title=t("nav.model"), icon=":material/model_training:"),
+        st.Page("app_pages/model_simulation.py", title=t("nav.simulation"), icon=":material/play_circle:"),
         st.Page("app_pages/system_architecture.py", title=t("nav.architecture"), icon=":material/account_tree:"),
     ],
     t("nav.settings"): [

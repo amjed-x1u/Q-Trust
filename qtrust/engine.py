@@ -68,7 +68,10 @@ class QRSimEngine:
     name = "Q-TRUST QR-Sim XGBoost"
     engine = "qrsim"
 
-    def __init__(self, model_path=config.MODEL_PATH, meta_path=config.META_PATH, history=None):
+    def __init__(self, model_path=None, meta_path=None, history=None):
+        if model_path is None or meta_path is None:
+            from qtrust.model_source import resolve_model_files
+            model_path, meta_path = resolve_model_files()
         self.model = XGBTreeModel(model_path, meta_path)
         self.meta = self.model.meta
         self.policy = TwoThresholdPolicy(self.meta["policy"]["review_from"], self.meta["policy"]["block_from"],
