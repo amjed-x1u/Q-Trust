@@ -9,21 +9,21 @@ import secrets
 import pandas as pd
 import streamlit as st
 
-from merchant_registry import DEFAULT_KEY_DIR, MerchantRegistry, provision_demo_keys
-from qr_decision import SEVERITY
-from qr_integrity import CHECK_LABELS
-from qr_issuer import issue_payload
-from qr_image import generate_png
-from qr_payload import QRError
-from qr_pipeline import DEMO_PAYER_CONTEXT, assess_qr
-from qr_scenarios import SCENARIOS, run_scenario
-from qr_static import DEFAULT_STATIC_TTL_SECONDS, issue_static
-from qr_image import MAX_IMAGE_BYTES
-from replay_store import ReplayStore
-from ui_common import get_service, fmt_dzd
+from qtrust.qr.registry import DEFAULT_KEY_DIR, MerchantRegistry, provision_demo_keys
+from qtrust.qr.decision import SEVERITY
+from qtrust.qr.integrity import CHECK_LABELS
+from qtrust.qr.issuer import issue_payload
+from qtrust.qr.image import generate_png
+from qtrust.qr.payload import QRError
+from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr
+from qtrust.qr.scenarios import SCENARIOS, run_scenario
+from qtrust.qr.static import DEFAULT_STATIC_TTL_SECONDS, issue_static
+from qtrust.qr.image import MAX_IMAGE_BYTES
+from qtrust.qr.replay import ReplayStore
+from ui_common import get_engine, fmt_dzd
 
 BADGE = {"APPROVE": ":green[**APPROVE**]", "VERIFY": ":orange[**VERIFY**]",
-         "REVIEW": ":orange[**REVIEW**]", "HOLD": ":red[**HOLD**]"}
+         "REVIEW": ":orange[**REVIEW**]", "BLOCK": ":red[**BLOCK**]"}
 
 
 @st.cache_resource(show_spinner=False)
@@ -53,26 +53,18 @@ def show_result(result):
              "Code": c["code"] or "", "Detail": c["message"]} for c in integrity["checks"]]
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
 
-    if result["transaction"]:
-        tx = result["transaction"]
-        st.markdown("**Transaction used for the AI step (amount is unauthenticated until the integrity checks pass)**")
-        if "dest_is_merchant" in tx:  # engine v3
-            st.write(f"Amount {fmt_dzd(tx['amount'])} · Recipient balance {fmt_dzd(tx['oldbalanceDest'])} · "
-                     f"Registered merchant signal: {'yes (QR verified)' if tx['dest_is_merchant'] else 'no (QR not verified)'}"
-                     f" · Local hour {tx['hour']:02d}:00")
-        else:
-            st.write(f"Amount {fmt_dzd(tx['amount'])} · Payer balance {fmt_dzd(tx['oldbalanceOrg'])} · "
-                     f"Recipient balance {fmt_dzd(tx['oldbalanceDest'])}")
-    ai = result["ai"]
-    if ai:
-        th = ai.get("thresholds") or {}
-        if "t_verify" in th:
-            st.markdown(f"**AI risk model: {ai['decision']}** · Risk Score {ai['risk_score']:.5f} "
-                        f"(verify from {th['t_verify']:.5f}, review from {th['t_review']:.5f})")
-        else:
-            st.markdown(f"**AI risk model (unchanged): {ai['decision']}** · Risk Score {ai['risk_score']:.5f} "
-                        f"against review threshold {ai['threshold']:.5f}")
-        st.caption(ai["explanation"])
+    tx = result["transaction"]
+    if tx:
+        st.markdown("**Transaction used for the risk step** (the amount is unauthenticated until the integrity checks pass)")
+        st.write(f"Amount {fmt_dzd(tx['amount'])} · Payer balance {fmt_dzd(tx['payer_balance_dzd'])} · "
+                 f"Device age {tx['device_age_days']:.0f} days · Receiver registered: "
+                 f"{'yes (QR verified)' if tx['receiver_registered_merchant'] else 'no (QR not verified)'}")
+    risk = result["risk"]
+    if risk:
+        th = risk["thresholds"]
+        st.markdown(f"**Risk model: {risk['decision']}** · Risk score {risk['risk_score']:.4f} "
+                    f"(review from {th['review_from']:.4f}, block from {th['block_from']:.4f})")
+        st.caption(risk["explanation"])
     st.markdown("**Reasons**")
     for r in combined["reasons"]:
         st.write("- " + r)
@@ -89,7 +81,7 @@ st.caption("Research prototype. All merchants below are fictional. The QR check 
            "demonstration key signed the payload. It is not an Algerian banking or payment-system check.")
 
 registry = get_registry()
-service = get_service()
+service = get_engine()
 ref_store = get_ref_store()
 active = [m for m in registry.list_public() if m["status"] == "active"]
 active_ids = [m["merchant_id"] for m in active]
@@ -135,13 +127,15 @@ with tab_gen:
                            icon=":material/download:")
 
 with tab_check:
-    st.caption("Upload a PNG or JPEG (max 2 MB), or paste the QR text. Balances are needed for the AI step: "
-               "a QR does not carry account balances.")
+    st.caption("Upload a PNG or JPEG (max 2 MB), or paste the QR text. The risk step also needs the payer's "
+               "context, which a QR does not carry: balance and device.")
     b1, b2 = st.columns(2)
     payer = b1.number_input("Payer balance (DZD)", min_value=0.0, max_value=100000000.0,
                             value=DEMO_PAYER_CONTEXT["payer_balance_dzd"], step=1000.0)
-    recipient = b2.number_input("Recipient balance (DZD)", min_value=0.0, max_value=100000000.0,
-                                value=DEMO_PAYER_CONTEXT["recipient_balance_dzd"], step=1000.0)
+    new_device = b2.checkbox("Payment from a new device (less than one day old)", value=False)
+    payer_context = dict(DEMO_PAYER_CONTEXT, payer_balance_dzd=payer,
+                         device_id="new-phone" if new_device else DEMO_PAYER_CONTEXT["device_id"],
+                         device_age_days=0.0 if new_device else DEMO_PAYER_CONTEXT["device_age_days"])
     st.markdown("**Payment check (optional)**")
     st.caption("Choose the merchant you are paying. A genuine QR of another merchant is then refused. "
                "A static sticker needs the amount you type and a payment reference; the reference is single-use.")
@@ -157,8 +151,7 @@ with tab_check:
     upload = st.file_uploader("QR image", type=["png", "jpg", "jpeg"])
     pasted = st.text_area("…or paste the QR text", height=80, max_chars=1200)
     if st.button("Verify and assess", type="primary", icon=":material/verified_user:"):
-        context = {"payer_balance_dzd": payer, "recipient_balance_dzd": recipient}
-        payment = {"payer_context": context,
+        payment = {"payer_context": payer_context,
                    "expected_merchant_id": None if expected == "(not checked)" else expected,
                    "amount": typed_amount, "payment_ref": pay_ref.strip() or None,
                    "ref_store": ref_store if consume else None, "consume": consume}
@@ -196,8 +189,7 @@ with tab_attack:
     scenario = st.selectbox("Scenario", list(labels), format_func=lambda k: labels[k])
     st.caption(descriptions[scenario])
     if st.button("Run simulation", icon=":material/science:"):
-        result = run_scenario(scenario, service, registry,
-                              {"payer_balance_dzd": payer, "recipient_balance_dzd": recipient})
+        result = run_scenario(scenario, service, registry, payer_context)
         st.session_state["attack_result"] = result
     if st.session_state.get("attack_result"):
         ar = st.session_state["attack_result"]

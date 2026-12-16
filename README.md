@@ -1,301 +1,190 @@
-# Q-TRUST v1.4.0 (prototype)
+# Q-TRUST: instant QR payment risk for Algeria
 
-Q-TRUST is an AI-assisted risk assessment prototype for payments. It scores a transaction **before** it is executed
-and recommends verification when the score is high. The project includes a Streamlit presentation platform,
-a Flask API, an analyst review workflow with a session audit trail, and (new in v1.3.0) a **QR integrity layer**
-that generates, decodes and cryptographically verifies Q-TRUST QR codes, and combines the result with the AI score.
+**Q-TRUST** decides, in a few milliseconds, whether an instant QR payment should be **approved**, sent to a
+**review** queue, or **blocked** until an analyst checks it. For every payment it shows the signals behind the
+decision in plain language, and it records what the analyst decided.
 
-> **Scope of v1.3.0.** The QR layer uses its own documented format (`QTRUST1`) and fictional demonstration merchants.
-> It is **not** integrated with BaridiMob, BaridPay, Algérie Poste or any bank, and it does not claim compliance
-> with any Algerian regulation or official QR standard. The AI model is unchanged from v1.2.3.
-> Read [docs/LIMITATIONS.md](docs/LIMITATIONS.md) before using the project.
-
-> **New in v1.4.0: engine v3.** The default AI engine is now an XGBoost model trained on Kaggle on PaySim data
-> localized to DZD (22 features, 263 trees), with three levels APPROVE / VERIFY / REVIEW, a receiver history and
-> explanations in English, French and Arabic. See [docs/ENGINE_V3.md](docs/ENGINE_V3.md) and
-> [docs/RELEASE_NOTES_1.4.0.md](docs/RELEASE_NOTES_1.4.0.md). The legacy Student DZ engine stays available with
-> `QTRUST_ENGINE=legacy`. The sections below that quote T_review = 0.0037 describe the legacy engine.
-
-> **Important.** The model is trained on **synthetic** data (PaySim structure, with DZD amounts calibrated on public
-> Algerian aggregates). It has **not** been validated on real Algerian or QR transactions and is **not certified**
-> for banking use. **REVIEW means verification is recommended. It does not mean fraud has been proven.** BLOCK is disabled.
+> **Prototype.** The model is trained on **synthetic** data (QR-Sim DZ), not on real Algerian transactions.
+> APPROVE, REVIEW and BLOCK are **recommendations** for a human analyst. A flagged payment is a candidate case,
+> not a confirmed fraud. Nothing in this project moves money.
 
 ---
 
-## 1. Quick start on Windows
+## 1. The problem
 
-1. Install a recent Python 3 release from python.org and tick **Add python.exe to PATH**.
-   The project was tested with Python 3.14.
-2. Open the project folder and double-click **`run_streamlit.bat`**.
-   - The first run creates `.venv` and installs `requirements.txt`. This takes about a minute and needs internet access.
-3. Open **http://127.0.0.1:8501** if the browser does not open by itself.
-4. To stop the server, press `Ctrl+C` in the console window.
+Instant QR payments are fast, so fraud has little time to be stopped. The bank needs to:
 
-**Optional API** (same engine, port 5000): double-click **`run_api.bat`**, then open http://127.0.0.1:5000/api/health.
-The web page `static/index.html` is served by the API at http://127.0.0.1:5000/.
+1. **Classify** each payment as APPROVE, REVIEW or BLOCK.
+2. **Explain** the main signals to the analyst.
+3. **Queue** the doubtful cases and record the analyst's disposition (confirmed fraud, legitimate, escalated).
+4. **Measure** fraud detection and false alarms **separately**, on data the model never saw during training.
 
-**Manual setup (PowerShell):**
+## 2. What is in this project
 
-```powershell
-cd C:\path\to\qtrust_site
-```
-
-```powershell
-py -3 -m venv .venv
-```
-
-```powershell
-.venv\Scripts\python -m pip install -r requirements.txt
-```
-
-```powershell
-.venv\Scripts\python -m streamlit run streamlit_app.py --server.address 127.0.0.1 --server.port 8501
-```
-
-**Standalone browser demo (no server):** open `standalone_demo.html`. The model is embedded in the file.
-
-## 2. The platform
-
-The Streamlit platform has ten pages, shown in the sidebar:
-
-| Page | Purpose |
+| Requirement | Where it is met |
 |---|---|
-| Dashboard | Session KPIs (assessed, approved, review, blocked = 0, confirmed fraud), charts and labelled synthetic evaluation figures. Shows a clear empty state. |
-| Scan & Analyze | Four pre-transaction inputs with validation. Calls the real model and shows the decision, risk score, threshold, latency and explanation. Includes synthetic examples, labelled as such. |
-| Transaction Risk Assessment | Decision path (each split, its rule, the actual value and its effect), the top contributing features and the engineered factors. |
-| Incident History | Audit Trail: reference, UTC time, model version, risk score, decision, explanation and analyst disposition. No amounts or balances. CSV download. |
-| QR Security Lab | Generate a test QR for a fictional merchant, upload or paste a QR, verify its integrity, run the AI assessment, see the combined recommendation, and run attack simulations. See section 2.2. |
-| Analyst Review Queue | REVIEW and BLOCK cases, with analyst dispositions. See section 2.1. |
-| Model Intelligence | Architecture, version, features, thresholds, feature importance, dataset provenance, chronological split and limitations. |
-| Model Performance | Validation and test metrics (labelled), confusion matrices, PR curve, model comparison, precision-recall trade-off and false-positive analysis. |
-| System Architecture | Component diagram and responsibilities. |
-| Settings & About | Disclaimer, session reset and runtime information. |
+| Score and classify each payment | `qtrust/engine.py`, `qtrust/xgb.py`, `qtrust/policy.py` |
+| Plain-language signals for the analyst | `qtrust/policy.py` (`describe_signal`, `reasons`) |
+| Analyst queue and dispositions | `app_pages/review_queue.py`, `qtrust/workflow.py` |
+| Basic decision log | `data/decision_log.jsonl`, shown on **Decision log** |
+| Fraud detection and false alarms, reported separately | **Model and evaluation** page, dashboard |
+| Time-based split, no label or future information | `training/features_qrsim.py`, `reports/qrsim/evaluation.json` |
+| Hard case: burst of small payments from a new device | **Hard case demo** page, `qtrust/demo.py` |
+| Clearly labelled synthetic Algerian data (DZD, local merchants) | `training/generate_qrsim_dz.py`, `docs/DATA_QRSIM.md` |
 
-Presentation mode (sidebar toggle) hides some technical panels for projectors.
+Extra: a signed-QR layer (Ed25519 merchant signatures, replay protection, merchant registry) that can raise a
+payment to VERIFY or BLOCK when the QR itself is not genuine. It is in `qtrust/qr/`.
 
-**Session data is temporary.** Assessments, the review queue and the audit trail exist only in the browser session.
-They disappear when the session ends or the server restarts. Nothing is written to a database, so this is not a permanent banking record.
+## 3. How a payment is decided
 
-### 2.1 Analyst review workflow
+```
+payment ──► QR integrity (qtrust/qr)  ──┐
+   │                                    ├─► combined recommendation ──► APPROVE / VERIFY / REVIEW / BLOCK
+   └─► 24 pre-transaction features ──► XGBoost risk score ──► two thresholds ──┘
+        (qtrust/features.py)              (qtrust/xgb.py)     (qtrust/policy.py)
+```
 
-| Status | Meaning |
+- **Risk score** (0 to 1) from the trained model, with two thresholds chosen on the **validation** window only:
+  - score below **0.0206** → APPROVE
+  - score from **0.0206** to **0.4674** → REVIEW
+  - score **0.4674 and above** → BLOCK
+- **Features** use only information known *before* the payment and earlier payments in the history: amount
+  against the shop's usual amount and the payer's balance, the payer's recent payment counts, device age, new
+  receiver, hour of the day, and the QR signals. The label and any future information are never inputs.
+- **QR integrity** can only make a decision stricter. A forged or expired QR is never lowered to APPROVE.
+- **Explanation**: the three strongest signals that pushed the risk up, each with a plain sentence.
+
+## 4. Results (synthetic test window, days 81 to 89)
+
+Data: 547,425 payments over 90 days, 43,791 frauds (8.0%). Split: train days 0-62, validation days 63-80, test days 81-89.
+
+| Measure (test window, scores as the model gives them) | Value |
 |---|---|
-| Awaiting Initial Review (OPEN) | Assessed by the model as REVIEW or BLOCK. Waiting for a first analyst decision. |
-| Escalated (Second Review) | Sent for a second review. Still in the queue, shown with a distinct label. |
-| Confirmed Fraud | Final outcome, set only by an analyst. |
-| Legitimate | Final outcome, set only by an analyst. |
+| Average precision (AP), all scores | 0.976 |
+| ROC-AUC, all scores | 0.989 |
+| BLOCK threshold (0.4674): precision at 8% fraud | **0.963** |
+| BLOCK threshold: share of all frauds caught in BLOCK | **0.959** |
+| BLOCK threshold: precision at a realistic 0.5% fraud rate | **0.607** |
 
-Allowed moves: OPEN can move to Confirmed Fraud, Legitimate or Escalated. Escalated can move to Confirmed Fraud or Legitimate.
-Final outcomes cannot be changed. Repeating the current status is rejected. Each accepted action writes one Audit Trail event
-with the from-status, to-status and an optional analyst reason. A model decision is never recorded as confirmed fraud.
+**Decision counts, test window (C1):**
 
-### 2.2 QR integrity layer and QR Security Lab (v1.3.0)
+| Decision | Payments | Share | Fraud | Legitimate | Precision |
+|---|---:|---:|---:|---:|---:|
+| APPROVE | 47,798 | 87.7% | 125 | 47,673 | 0.3% |
+| REVIEW | 2,491 | 4.6% | 50 | 2,441 | 2.0% |
+| BLOCK | 4,242 | 7.8% | 4,085 | 157 | 96.3% |
+| **Flagged (REVIEW + BLOCK)** | **6,733** | **12.3%** | **4,135** | **2,598** | **61.4%** |
 
-The QR layer checks the integrity of a QR code **before** its transaction data is trusted, then combines the
-result with the unchanged AI score.
+Fraud detected: 4,135 of 4,260 (97.1%) fraud cases were flagged. 125 frauds (2.9%) were approved and missed.
 
-* **Generate:** the lab issues a signed `QTRUST1` QR for an active fictional merchant (Ed25519, test keys created locally).
-* **Verify:** nine independent checks report pass or fail with a code: format, merchant registered, merchant active,
-  recipient matches the registry, merchant name matches, key belongs to the merchant, key active, signature valid,
-  not expired.
-* **Assess:** the amount and type come from the QR. The payer and recipient balances are entered separately, because a QR
-  does not carry them. The AI model then scores the transaction.
-* **Combined recommendation:** APPROVE, VERIFY, REVIEW or HOLD, with the rule that decided it. **HOLD is a recommendation
-  only; nothing is blocked.** Details: [docs/DECISION_POLICY.md](docs/DECISION_POLICY.md).
-* **Attack simulations:** recipient substitution, amount manipulation, merchant ID manipulation, expired QR, invalid
-  signature, unknown merchant, inactive merchant, revoked key, malformed payload. Each starts from a genuinely signed
-  test payload, is modified after signing, and goes through the real pipeline.
+### What these numbers mean (read before presenting)
 
-Format: [docs/QR_PAYLOAD_SCHEMA.md](docs/QR_PAYLOAD_SCHEMA.md) · Cryptography and key handling:
-[docs/CRYPTOGRAPHY.md](docs/CRYPTOGRAPHY.md) · Registry: [docs/MERCHANT_REGISTRY.md](docs/MERCHANT_REGISTRY.md) ·
-Evaluation: [docs/QR_EVALUATION.md](docs/QR_EVALUATION.md) (kept separate from the AI metrics).
+- **The model learns the generator's rules.** QR-Sim DZ was built by a script with known fraud patterns, so these
+  scores show the model can find those patterns. They say nothing yet about real fraud.
+- **REVIEW is mostly false alarms.** 98% of the REVIEW band is legitimate. The band is useful only as a
+  queue for a human. This was not tuned away on the test window, and the report says so.
+- **At realistic fraud rates precision falls.** At 0.5% fraud, precision at the BLOCK threshold drops from 96%
+  to 61%: about 4 of every 10 BLOCKs would be false alarms. That is the number a bank would feel.
+- **The hard case is not solved.** The "burst of small payments from a new device" is blocked when the receiver
+  is an unregistered shop (scenario A), but a burst to a registered shop with 30 days of history is still
+  approved (scenario B). The demo shows this on purpose.
+- **The analyst queue numbers are simulated.** The dashboard's dispositions assume an analyst who is right 90% of
+  the time, computed from the known labels. They are labelled SIMULATED. They are not real analyst work.
 
-**Test keys.** The first run creates `local_keys/` with demonstration private keys. This folder is never included in a release
-package and must not be shared. Anyone holding it can issue QR codes that this prototype accepts.
+Full tables: `reports/qrsim/evaluation.json`, `tradeoff_thresholds.csv`, `pr_curve_test.png`,
+`confusion_matrix_test.png`. Reproduce them with `training/evaluate_qrsim.py` (section 7).
 
-**Generate a test QR image from PowerShell** (API running on port 5000):
+## 5. Run the prototype
 
-```powershell
-Invoke-RestMethod -Uri http://127.0.0.1:5000/api/qr/generate -Method Post -ContentType 'application/json' -Body '{"merchant_id":"MER-DZ-0001","amount":850}'
-```
-
-The response contains `qr_text` and `png_base64`. Decode the base64 to a PNG file, or paste `qr_text` into the QR Security Lab.
-
-## 3. Decision policy
-
-| Level | Rule | Status |
-|---|---|---|
-| APPROVE | risk score < T_review = 0.0037349829 | active |
-| REVIEW | T_review ≤ risk score (and < T_block once enabled) | active |
-| BLOCK | risk score ≥ T_block | **disabled**: no validated threshold and no agreed cost model |
-
-The thresholds and their status are stored in `model/decision_policy.json`. T_review was chosen on the validation window
-as the lowest false-positive threshold that keeps recall at or above 0.90. The test window was not used to choose it.
-
-## 4. API
-
-| Route | Method | Purpose |
-|---|---|---|
-| `/api/health` | GET | Status, model version and policy version |
-| `/api/model-info` | GET | Thresholds, validation and test metrics, comparison and limitations |
-| `/api/assess` (alias `/assess`) | POST | Assess one transaction |
-| `/api/qr/merchants`, `/api/qr/merchants/<id>` | GET | Fictional demonstration merchants (public view) |
-| `/api/qr/generate` | POST | Issue a signed test QR (text and PNG) |
-| `/api/qr/decode` | POST | Decode an uploaded PNG or JPEG (max 2 MB) |
-| `/api/qr/verify` | POST | Integrity checks for QR text |
-| `/api/qr/assess` | POST | Unified pipeline: QR integrity, then AI score, then combined recommendation |
-| `/api/qr/scenarios`, `/api/qr/scenarios/<name>` | GET, POST | Attack simulations through the real pipeline |
-
-All QR endpoints, their bodies and error codes are described in [docs/API.md](docs/API.md).
-
-Request body (JSON, UTF-8):
-
-```json
-{"amount": 95000, "type": "TRANSFER", "oldbalanceOrg": 100000, "oldbalanceDest": 0}
-```
-
-Valid types: `PAYMENT` (QR payment, 100 to 500,000 DZD), `TRANSFER`, `CASH_OUT`, `CASH_IN` and `DEBIT`.
-Missing, negative, non-numeric, boolean, zero, oversized or unknown inputs return HTTP 400 with an English error message.
-Malformed JSON, oversized bodies and unknown routes return JSON errors. Internal details are not exposed.
-
-**Test from PowerShell** (API running on port 5000):
+Windows, from the project folder:
 
 ```powershell
-Invoke-RestMethod http://127.0.0.1:5000/api/health
+run_streamlit.bat     # web app for the bank, the customer and the analyst (opens in the browser)
+run_api.bat           # Flask API on 127.0.0.1:5000 (for integration tests)
 ```
 
-```powershell
-Invoke-RestMethod -Uri http://127.0.0.1:5000/api/assess -Method Post -ContentType 'application/json' -Body '{"amount":95000,"type":"TRANSFER","oldbalanceOrg":100000,"oldbalanceDest":0}'
-```
+The first start creates `.venv` and installs `requirements.txt`. Pages:
 
-Expected decision: `VERIFY` with the default v3 engine (`REVIEW` with `QTRUST_ENGINE=legacy`).
-
-```powershell
-Invoke-RestMethod -Uri http://127.0.0.1:5000/api/assess -Method Post -ContentType 'application/json' -Body '{"amount":850,"type":"PAYMENT","oldbalanceOrg":45000,"oldbalanceDest":0}'
-```
-
-Expected decision: `APPROVE`.
-
-## 5. Tests
-
-Run the full test suite from the project folder (engine v3, the default):
-
-```powershell
-.venv\Scripts\python -m pytest -q
-```
-
-Run it again with the legacy engine, so the legacy numbers in the API tests are checked too:
-
-```powershell
-$env:QTRUST_ENGINE="legacy"; .venv\Scripts\python -m pytest -q; Remove-Item Env:QTRUST_ENGINE
-```
-
-Check that all Python files compile:
-
-```powershell
-.venv\Scripts\python -m compileall -q -x "(\.venv|\.venv_train|__pycache__)" .
-```
-
-The suite covers:
-
-- model loading and reference scores, policy boundaries (including BLOCK disabled), and decision-path arithmetic;
-- API validation, error handling and English error messages;
-- the analyst workflow: transitions, reasons, the Audit Trail and the absence of amounts or balances in it;
-- UTF-8 and encoding checks: strict UTF-8 for every text file, no mojibake, no UTF-8 byte-order mark in Python sources,
-  and no Arabic text in user-facing files or on any Streamlit page;
-- browser-versus-Python scoring parity (requires Node.js; the test is skipped if Node.js is absent);
-- every Streamlit page through `AppTest` (headless), including the QR Security Lab and an attack simulation run through it;
-- the QR layer (`tests/test_qr.py`, `tests/test_qr_api.py`, `tests/test_qr_lab_page.py`): payload schema and strict
-  rejection, canonical signing, Ed25519 verification, image limits, each integrity check, the decision precedence,
-  end-to-end integration cases (valid QR with low and high AI risk, manipulation with low AI risk, expiry, malformed input),
-  the endpoints, and regression that the AI score and threshold are unchanged.
-
-Reproduce the QR evaluation (synthetic generated codes; separate from the AI metrics):
-
-```powershell
-.venv\Scripts\python tools\qr_evaluation.py
-```
-
-This writes `reports/qr_evaluation_report.json` and `docs/QR_EVALUATION.md`.
-
-## 6. Reproducing the model and the evaluation
-
-This is needed only to re-run training. Use a separate environment with the pinned versions in `requirements-training.txt`.
-Python 3.13 is the version used for the shipped reproduction; other versions may change floating-point rounding.
-
-```powershell
-py -3.13 -m venv .venv_train
-```
-
-```powershell
-.venv_train\Scripts\python -m pip install -r requirements-training.txt
-```
-
-```powershell
-cd training
-```
-
-```powershell
-..\.venv_train\Scripts\python qtrust_dz_simulator.py --rows 1000000 --fraud-rate 0.002 --seed 2026 --out data\qtrust_dz_synthetic.csv
-```
-
-The SHA-256 of the generated file must be `2176f3c3a168ce36e4a023146d6f2ceea7c5041c85407ae070fba7933db5e5fe`.
-
-```powershell
-..\.venv_train\Scripts\python train_student_dz.py --data data\qtrust_dz_synthetic.csv --out ..\reproduction\artifacts --dc-portable ..\reproduction\qtrust_student_d_c_portable.json
-```
-
-```powershell
-cd ..
-```
-
-```powershell
-.venv_train\Scripts\python training\evaluate_and_benchmark.py --data training\data\qtrust_dz_synthetic.csv --out reports
-```
-
-`training/data/` is git-ignored. Regenerating it needs only the Python standard library.
-The shipped model file was checked against this procedure; see `AUDIT_REPORT.md`, section 3.
-
-## 7. Project structure
-
-| Path | Role |
+| Audience | Page |
 |---|---|
-| `streamlit_app.py`, `app_pages/`, `ui_common.py` | Streamlit platform: entry point, the nine pages and shared helpers |
-| `app.py` | Flask API and the web page |
-| `qtrust_portable.py` | Shared prediction engine: scoring, decision path and contributions |
-| `qtrust_service.py` | Validation, three-level decision and explanation text |
-| `qtrust_workflow.py` | Analyst review queue, dispositions and Audit Trail |
-| `qr_payload.py`, `qr_crypto.py`, `qr_image.py`, `qr_issuer.py` | QR format, Ed25519 signing and verification, QR image generation and decoding |
-| `qr_integrity.py`, `qr_decision.py`, `qr_pipeline.py`, `qr_scenarios.py`, `qr_api.py` | QR integrity checks, combined decision policy, unified pipeline, attack simulations, Flask blueprint |
-| `merchant_registry.py`, `registry/merchants.json` | Fictional demonstration merchant registry (public keys only) |
-| `app_pages/qr_lab.py` | QR Security Lab page |
-| `tools/qr_evaluation.py` | Reproducible QR evaluation |
-| `docs/` | Architecture, QR schema, cryptography, registry, decision policy, API, limitations, evaluation |
-| `local_keys/` (created at first run) | Demonstration private keys. Never shipped or shared |
-| `model/qtrust_student_dz_portable.json` | Trained decision tree (exported) |
-| `model/decision_policy.json` | Thresholds and BLOCK status |
-| `model/model_card.json`, `model/operating_points.json` | Metrics and alternative operating points |
-| `reports/` | Evaluation report, false-positive analysis, benchmark, PR curve and confusion matrix |
-| `training/` | Simulator, training, evaluation and benchmark scripts |
-| `static/index.html`, `standalone_demo.html`, `build_standalone.py` | Browser page, offline demo and its build script |
-| `static/site/` | Marketing and concept page (illustrative; not part of the model evaluation) |
-| `tests/` | Automated tests and reference cases |
-| `run_streamlit.bat`, `run_api.bat`, `run_windows.bat` | Windows launchers |
-| `MODEL_CARD.md`, `AUDIT_REPORT.md`, `PHASE1_REPORT.md`, `CHECKSUMS.txt` | Documentation and fingerprints |
+| Overview | **Dashboard**: counts kept apart, model quality, session decisions |
+| Bank | **Assess a payment** (form, explanation, send to analyst, accept), **Hard case demo**, **Analyst review queue**, **Decision log** |
+| QR payments | **Customer: pay with a QR code**, **Analyst: QR case details**, **QR Security Lab** (attack simulations) |
+| Model | **Model and evaluation**, **System architecture** |
+| Info | **About and settings** |
 
-To start only the API, without Streamlit, run `run_api.bat`, or:
+The sidebar has a **presentation mode** (larger numbers, fewer technical panels) and an explanation language
+(English, French, Arabic). The language changes text only, never the decision.
+
+## 6. Tests
 
 ```powershell
-.venv\Scripts\waitress-serve --host=127.0.0.1 --port=5000 app:app
+.venv\Scripts\python.exe -m pytest -q
 ```
 
-## 8. Requirements before any real banking use
+Currently **682 passed, 1 skipped** (the skip is the Arabic translation file, which is excluded from the
+no-Arabic rule on purpose). The tests cover:
 
-- Validate on real, de-identified institutional data, under an agreed data-protection basis.
-- Define a cost model and validate BLOCK separately before enabling it.
-- Add authentication, access control, persistent and tamper-evident audit storage, and production monitoring. **None of these is implemented in this prototype.**
-- Keep the server on localhost or behind an authenticated gateway. Do not expose it publicly.
-- Do not treat the Analyst Review Queue as a system of record: its contents live only in the browser session.
-- For QR codes: replace the demonstration key handling with an HSM or managed KMS, use a trusted and governed merchant
-  registry, add replay protection and transaction-level binding, and have the payment operator define the format.
-  See [docs/CRYPTOGRAPHY.md](docs/CRYPTOGRAPHY.md) and [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+- **Parity:** replaying the first 1,500 time-ordered payments reproduces the 24 training features and the
+  xgboost scores (`tests/test_features_parity.py`, fixture `tests/fixtures/qrsim_parity.csv`).
+- **Engine rules:** input validation, decisions, no history written on assessment, history written on acceptance.
+- **Evaluation report:** thresholds match the model metadata, C1 counts add up, disposition figures labelled SIMULATED.
+- **QR layer:** signatures, replay, merchant registry, attack scenarios, the QR layer's rules when the risk model is fixed.
+- **Workflow:** dispositions, audit entries without amounts, decision log.
+- **API and Streamlit:** contract of each endpoint and every page renders with no exception.
+
+## 7. Reproduce the model and the numbers
+
+```powershell
+.venv\Scripts\python.exe training\generate_qrsim_dz.py --out <folder>\qrsim_dz_raw.parquet
+.venv\Scripts\python.exe training\evaluate_qrsim.py --raw <folder>\qrsim_dz_raw.parquet
+.venv\Scripts\python.exe training\make_parity_fixture.py --raw <folder>\qrsim_dz_raw.parquet
+```
+
+The generator is seeded (2026), so the same data appears every time. `evaluate_qrsim.py` checks that the
+thresholds it recomputes match `model/qrsim_xgb_meta.json` and that the serving scorer agrees with xgboost.
+
+## 8. Folder structure
+
+```
+streamlit_app.py      web app entry point (navigation)
+app.py                Flask API (127.0.0.1 only)
+ui_common.py          shared UI helpers (theme, language, cached engine)
+app_pages/            one file per screen
+qtrust/               the package
+  engine.py           validation, scoring, decisions          features.py   24 features
+  history.py          payment history (SQLite, hashed IDs)    policy.py     thresholds and reasons
+  xgb.py              pure-Python XGBoost walker              workflow.py   analyst queue and log
+  demo.py             hard-case scenarios                     i18n.py       EN / FR / AR text
+  qr/                 signed QR payloads, registry, pipeline, decision combination
+model/                qrsim_xgb.json (model), qrsim_xgb_meta.json (features, thresholds, metrics)
+reports/qrsim/        evaluation.json and charts (generated)
+training/             data generator, feature code, training, evaluation, parity fixture
+tests/                pytest suite and fixtures
+docs/                 data card and supporting documents
+i18n/                 en.json, fr.json, ar.json
+registry/             fictional merchant registry (demo)
+data/                 local history and decision log (not in git)
+```
+
+## 9. Limits
+
+- Synthetic data only. Real fraud, real customers and real merchants are not represented.
+- The generator's rules are the model's rules. Good scores on this data do not prove real-world performance.
+- No real-time integration with a bank core system; no money movement; no real key management (demo keys only).
+- The engine uses the payer's balance and the calendar hour, which the project rules file flags as needing an
+  owner decision (see section 10).
+- See `docs/LIMITATIONS.md` for the full list.
+
+## 10. Decisions that need an owner
+
+- **BLOCK:** the project rules file (`CLAUDE.md`) says BLOCK stays disabled. The C1 brief asks for BLOCK. This
+  prototype treats BLOCK as a recommendation to hold the payment until an analyst decides. It never moves money.
+- **Balance and calendar features:** the rules file forbids sender-balance and calendar features. QR-Sim DZ uses
+  the payer's balance before the payment and the hour and weekday. These features are kept and documented here.
+- **REVIEW band:** 98% false alarms on test data. Decide whether the REVIEW queue is worth its analyst time.
+
+## Data and license note
+
+All merchants (Café Démo Oran, and others in `registry/`) and all people are fictional. Keys in `local_keys/`
+are demonstration keys generated on this machine. Do not use them for anything real.

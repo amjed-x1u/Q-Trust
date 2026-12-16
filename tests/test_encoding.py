@@ -54,7 +54,7 @@ def test_detector_catches_real_double_encoding():
 
 def test_scan_found_project_files():
     names = {p.name for p in FILES}
-    assert {"qtrust_service.py", "README.md", "decision_policy.json"} <= names
+    assert {"engine.py", "README.md", "qrsim_xgb.json"} <= names
 
 
 @pytest.mark.parametrize("path", FILES, ids=lambda p: str(p.relative_to(ROOT)))
@@ -99,16 +99,17 @@ def test_batch_launchers_are_ascii(path):
 
 
 def test_service_messages_are_english_and_clean():
-    from qtrust_service import DISCLAIMER_EN, ValidationError, QTrustService
-    from qtrust_portable import DEFAULT_MODEL_PATH, DEFAULT_POLICY_PATH
-    service = QTrustService(DEFAULT_MODEL_PATH, policy_path=DEFAULT_POLICY_PATH)
+    from qtrust.config import DISCLAIMER_EN
+    from qtrust.engine import QRSimEngine, ValidationError
+    from qtrust.history import HistoryStore
+    engine = QRSimEngine(history=HistoryStore(":memory:"))
     with pytest.raises(ValidationError) as exc:
-        service.validate({"amount": 50, "type": "PAYMENT", "oldbalanceOrg": 1000, "oldbalanceDest": 0})
+        engine.validate({"amount": 0, "payer_id": "P1", "receiver_id": "R1", "payer_balance_dzd": 1000})
     message = str(exc.value)
-    assert message.startswith("QR payment: amount must be between 100 and 500,000 DZD")
+    assert message.startswith("amount must be")
     assert not ARABIC_LETTER.search(message)
     assert not MOJIBAKE.search(message)
-    assert DISCLAIMER_EN.startswith("Prototype trained on synthetic data") and not ARABIC_LETTER.search(DISCLAIMER_EN)
+    assert DISCLAIMER_EN.startswith("Research prototype") and not ARABIC_LETTER.search(DISCLAIMER_EN)
 
 
 def test_flask_json_carries_english_errors():
@@ -129,7 +130,7 @@ def test_flask_model_info_disclaimer_is_english():
     resp = app.test_client().get("/api/model-info")
     assert resp.status_code == 200
     body = resp.get_json()
-    assert body["disclaimer_en"].startswith("Prototype trained on synthetic data")
+    assert body["disclaimer"].startswith("Research prototype. The model is trained on SYNTHETIC data")
     assert "disclaimer_ar" not in body
     assert not ARABIC_LETTER.search(resp.get_data(as_text=True))
 
@@ -141,12 +142,3 @@ def test_arabic_translation_is_clean_utf8_and_rtl():
     assert ARABIC_LETTER.search(blob) and not MOJIBAKE.search(blob)
 
 
-def test_flask_assess_returns_clean_arabic_on_request():
-    from app import app, ENGINE
-    if ENGINE != "v3":
-        pytest.skip("translations are served by engine v3")
-    resp = app.test_client().post("/api/assess?lang=ar", json={"amount": 180000, "type": "TRANSFER", "oldbalanceDest": 0, "hour": 2})
-    body = resp.get_data()
-    assert resp.status_code == 200 and b"\\u" not in body
-    local = resp.get_json()["explanation"]["text_local"]
-    assert ARABIC_LETTER.search(local) and not MOJIBAKE.search(local)

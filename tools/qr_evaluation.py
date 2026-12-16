@@ -20,14 +20,14 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from merchant_registry import DEFAULT_KEY_DIR, DEFAULT_REGISTRY_PATH, MerchantRegistry, provision_demo_keys  # noqa: E402
-from qr_image import decode_image, generate_png  # noqa: E402
-from qr_integrity import verify_qr  # noqa: E402
-from qr_issuer import issue_payload  # noqa: E402
-from qr_pipeline import DEMO_PAYER_CONTEXT, assess_qr  # noqa: E402
-from qr_scenarios import SCENARIO_IDS, build_scenario  # noqa: E402
-from qtrust_service import QTrustService  # noqa: E402
-from qtrust_portable import DEFAULT_MODEL_PATH, DEFAULT_POLICY_PATH  # noqa: E402
+from qtrust.qr.registry import DEFAULT_KEY_DIR, DEFAULT_REGISTRY_PATH, MerchantRegistry, provision_demo_keys  # noqa: E402
+from qtrust.qr.image import decode_image, generate_png  # noqa: E402
+from qtrust.qr.integrity import verify_qr  # noqa: E402
+from qtrust.qr.issuer import issue_payload  # noqa: E402
+from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr  # noqa: E402
+from qtrust.qr.scenarios import SCENARIO_IDS, build_scenario  # noqa: E402
+from qtrust.engine import QRSimEngine  # noqa: E402
+from qtrust.history import HistoryStore  # noqa: E402
 import json as _json  # noqa: E402
 
 SEED = 20261214
@@ -62,8 +62,7 @@ def main():
     registry = MerchantRegistry(DEFAULT_REGISTRY_PATH)
     provision_demo_keys(registry, DEFAULT_KEY_DIR)
     now = int(time.time())
-    service = QTrustService(DEFAULT_MODEL_PATH, policy_path=DEFAULT_POLICY_PATH,
-                            card=_json.load(open(os.path.join(ROOT, "model", "model_card.json"), encoding="utf-8")))
+    service = QRSimEngine(history=HistoryStore(":memory:", salt="qr-evaluation"))
 
     # 1. Valid generated QR codes: issue, render PNG, decode, verify
     gen_ok = dec_ok = ver_ok = 0

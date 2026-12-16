@@ -19,18 +19,18 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-import qr_crypto  # noqa: E402
-from merchant_registry import MerchantRegistry, provision_demo_keys  # noqa: E402
-from qr_decision import combine  # noqa: E402
-from qr_image import decode_image, generate_png, MAX_IMAGE_BYTES  # noqa: E402
-from qr_integrity import verify_qr  # noqa: E402
-from qr_issuer import issue_payload, sign_fields  # noqa: E402
-from qr_payload import (PREFIX, QRError, canonical_body, decode_text, encode_payload,  # noqa: E402
+from qtrust.qr import crypto as qr_crypto  # noqa: E402
+from qtrust.qr.registry import MerchantRegistry, provision_demo_keys  # noqa: E402
+from qtrust.qr.decision import combine  # noqa: E402
+from qtrust.qr.image import decode_image, generate_png, MAX_IMAGE_BYTES  # noqa: E402
+from qtrust.qr.integrity import verify_qr  # noqa: E402
+from qtrust.qr.issuer import issue_payload, sign_fields  # noqa: E402
+from qtrust.qr.payload import (PREFIX, QRError, canonical_body, decode_text, encode_payload,  # noqa: E402
                         parse_payload, validate_payload)
-from qr_pipeline import DEMO_PAYER_CONTEXT, assess_qr  # noqa: E402
-from qr_scenarios import SCENARIO_IDS, build_scenario, run_scenario  # noqa: E402
+from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr  # noqa: E402
+from qtrust.qr.scenarios import SCENARIO_IDS, build_scenario, run_scenario  # noqa: E402
 
-NOW = int(time.time())
+NOW = 1797328800  # fixed daytime moment, 15 Dec 2026 11:00 Algeria: the model reacts to the hour
 SHIPPED_REGISTRY = os.path.join(ROOT, "registry", "merchants.json")
 
 
@@ -43,6 +43,24 @@ def env(tmp_path_factory, service):
     registry = MerchantRegistry(reg_path)
     provision_demo_keys(registry, key_dir)
     return {"registry": registry, "key_dir": key_dir, "service": service}
+
+
+class FixedRiskEngine:
+    """Wraps the real engine and reports one fixed risk decision. Used to test the QR layer on its own:
+    the rules that must hold whatever the risk model says."""
+
+    def __init__(self, engine, decision="APPROVE", score=0.001):
+        self._engine = engine
+        self._decision = decision
+        self._score = score
+
+    def assess(self, tx):
+        result = dict(self._engine.assess(tx))
+        result.update(decision=self._decision, risk_score=self._score)
+        return result
+
+    def __getattr__(self, name):
+        return getattr(self._engine, name)
 
 
 def _legit(env, amount=850, now=NOW, ttl=900):
@@ -279,85 +297,86 @@ def test_public_view_never_contains_full_signature(env):
 
 # ---------------------------------------------------------------- decision policy
 
-@pytest.mark.parametrize("qr_level,ai_decision,expected", [
+@pytest.mark.parametrize("qr_level,risk_decision,expected", [
     ("VERIFIED", "APPROVE", "APPROVE"),
     ("VERIFIED", "REVIEW", "REVIEW"),
-    ("VERIFIED", "BLOCK", "REVIEW"),
+    ("VERIFIED", "BLOCK", "BLOCK"),
     ("EXPIRED", "APPROVE", "VERIFY"),
     ("EXPIRED", "REVIEW", "REVIEW"),
     ("UNVERIFIED", "APPROVE", "VERIFY"),
-    ("CRITICAL", "APPROVE", "HOLD"),
-    ("CRITICAL", "REVIEW", "HOLD"),
-    ("CRITICAL", None, "HOLD"),
+    ("CRITICAL", "APPROVE", "BLOCK"),
+    ("CRITICAL", "REVIEW", "BLOCK"),
+    ("CRITICAL", None, "BLOCK"),
     ("VERIFIED", None, "APPROVE"),
 ])
-def test_combined_policy_precedence(qr_level, ai_decision, expected):
-    ai = None if ai_decision is None else {"decision": ai_decision, "risk_score": 0.5, "threshold": 0.0037}
+def test_combined_policy_precedence(qr_level, risk_decision, expected):
+    ai = None if risk_decision is None else {"decision": risk_decision, "risk_score": 0.5, "threshold": 0.0037}
     combined = combine(qr_level, [], ai)
     assert combined["action"] == expected
     assert combined["fraud_finding"] is False
-    assert combined["ai_decision_unchanged"] == ai_decision
+    assert combined["risk_decision_unchanged"] == risk_decision
 
 
 # ---------------------------------------------------------------- unified pipeline (integration)
 
-def test_legitimate_qr_passes_integrity_and_gets_ai_assessment(env):
+def test_legitimate_qr_passes_integrity_and_gets_risk_assessment(env):
     result = assess_qr(env["service"], env["registry"], text=_legit(env, amount=850),
                        payer_context=DEMO_PAYER_CONTEXT, now=NOW)
     assert result["integrity"]["level"] == "VERIFIED"
-    assert result["ai"] is not None
-    assert result["ai"]["decision"] == "APPROVE"
+    assert result["risk"] is not None
+    assert result["risk"]["decision"] == "APPROVE"
     assert result["combined"]["action"] == "APPROVE"
 
 
-def test_valid_qr_with_high_ai_risk_is_review(env):
-    result = assess_qr(env["service"], env["registry"], text=_legit(env, amount=120000),
+def test_valid_qr_with_review_risk_model_is_review(env):
+    result = assess_qr(FixedRiskEngine(env["service"], "REVIEW", 0.1), env["registry"], text=_legit(env, amount=120000),
                        payer_context=DEMO_PAYER_CONTEXT, now=NOW)
     assert result["integrity"]["level"] == "VERIFIED"
-    assert result["ai"]["decision"] == "REVIEW"
+    assert result["risk"]["decision"] == "REVIEW"
     assert result["combined"]["action"] == "REVIEW"
 
 
-def test_manipulated_amount_detected_even_when_ai_is_low(env):
+def test_manipulated_amount_detected_even_when_risk_is_low(env):
     """Acceptance criterion: the AI assigns a low risk score, but the verification layer detects the tampering."""
     text = build_scenario("amount_manipulation", env["registry"], NOW, key_dir=env["key_dir"])[0]
-    result = assess_qr(env["service"], env["registry"], text=text, payer_context=DEMO_PAYER_CONTEXT, now=NOW)
-    assert result["ai"]["decision"] == "APPROVE", "precondition: the AI model alone sees a low risk"
+    result = assess_qr(FixedRiskEngine(env["service"]), env["registry"], text=text,
+                       payer_context=DEMO_PAYER_CONTEXT, now=NOW)
+    assert result["risk"]["decision"] == "APPROVE", "precondition: the AI model alone sees a low risk"
     assert result["integrity"]["level"] == "CRITICAL"
     assert "INVALID_SIGNATURE" in result["integrity"]["failures"]
-    assert result["combined"]["action"] == "HOLD"
+    assert result["combined"]["action"] == "BLOCK"
 
 
 @pytest.mark.parametrize("scenario,expected_code,expected_action", [
-    ("recipient_substitution", "RECIPIENT_MISMATCH", "HOLD"),
-    ("merchant_id_manipulation", "RECIPIENT_MISMATCH", "HOLD"),
-    ("invalid_signature", "INVALID_SIGNATURE", "HOLD"),
-    ("unknown_merchant", "UNKNOWN_MERCHANT", "HOLD"),
-    ("inactive_merchant", "MERCHANT_INACTIVE", "HOLD"),
-    ("revoked_key", "REVOKED_KEY", "HOLD"),
+    ("recipient_substitution", "RECIPIENT_MISMATCH", "BLOCK"),
+    ("merchant_id_manipulation", "RECIPIENT_MISMATCH", "BLOCK"),
+    ("invalid_signature", "INVALID_SIGNATURE", "BLOCK"),
+    ("unknown_merchant", "UNKNOWN_MERCHANT", "BLOCK"),
+    ("inactive_merchant", "MERCHANT_INACTIVE", "BLOCK"),
+    ("revoked_key", "REVOKED_KEY", "BLOCK"),
     ("expired", "EXPIRED", "VERIFY"),
     ("malformed", "MALFORMED", "VERIFY"),
 ])
 def test_attack_scenarios_are_detected(env, scenario, expected_code, expected_action):
-    result = run_scenario(scenario, env["service"], env["registry"], DEMO_PAYER_CONTEXT,
+    result = run_scenario(scenario, FixedRiskEngine(env["service"]), env["registry"], DEMO_PAYER_CONTEXT,
                           now=NOW, key_dir=env["key_dir"])
     assert expected_code in result["integrity"]["failures"], result["integrity"]["failures"]
     assert result["combined"]["action"] == expected_action
     assert result["input"]["scenario"] == scenario
 
 
-def test_recipient_substitution_with_low_ai_risk(env):
-    result = run_scenario("recipient_substitution", env["service"], env["registry"], DEMO_PAYER_CONTEXT,
+def test_recipient_substitution_with_low_risk_model(env):
+    result = run_scenario("recipient_substitution", FixedRiskEngine(env["service"]), env["registry"], DEMO_PAYER_CONTEXT,
                           now=NOW, key_dir=env["key_dir"])
-    assert result["ai"]["decision"] == "APPROVE"
-    assert result["combined"]["action"] == "HOLD"
+    assert result["risk"]["decision"] == "APPROVE"
+    assert result["combined"]["action"] == "BLOCK"
 
 
-def test_pipeline_without_balances_skips_ai_and_says_so(env):
+def test_pipeline_without_balances_skips_risk_model_and_says_so(env):
     result = assess_qr(env["service"], env["registry"], text=_legit(env), payer_context=None, now=NOW)
-    assert result["ai"] is None
+    assert result["risk"] is None
     assert result["integrity"]["level"] == "VERIFIED"
-    assert any("balances" in r for r in result["combined"]["reasons"])
+    assert any("payer context" in r for r in result["combined"]["reasons"])
 
 
 def test_pipeline_from_image_matches_text(env):
@@ -367,18 +386,20 @@ def test_pipeline_from_image_matches_text(env):
                          payer_context=DEMO_PAYER_CONTEXT, now=NOW)
     assert by_image["input"]["kind"] == "image"
     assert by_text["combined"]["action"] == by_image["combined"]["action"]
-    assert by_text["ai"]["risk_score"] == by_image["ai"]["risk_score"]
+    assert by_text["risk"]["risk_score"] == by_image["risk"]["risk_score"]
 
 
 def test_ai_scores_are_unchanged_by_qr_layer(env):
     """Regression: the QR layer must not alter the model's score or threshold for the same transaction."""
     svc = env["service"]
-    tx = svc.validate({"amount": 850, "type": "PAYMENT", "oldbalanceOrg": 200000, "oldbalanceDest": 5000})
+    tx = svc.validate({"amount": 850, "category": "grocery", "payer_id": "REG-PAYER", "receiver_id": "MER-DZ-0001",
+                       "device_id": "usual-phone", "device_age_days": 400, "payer_balance_dzd": 200000,
+                       "receiver_registered_merchant": True, "qr_signed": True, "qr_signature_valid": True})
     before = svc.assess(tx)
     assess_qr(env["service"], env["registry"], text=_legit(env, 850), payer_context=DEMO_PAYER_CONTEXT, now=NOW)
     after = svc.assess(tx)
     assert before["risk_score"] == after["risk_score"]
-    assert before["threshold"] == after["threshold"]
+    assert before["thresholds"] == after["thresholds"]
     assert before["decision"] == after["decision"]
 
 

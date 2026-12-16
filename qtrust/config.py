@@ -1,0 +1,36 @@
+"""Paths and constants shared by the engine, the QR layer and the apps.
+
+Everything is relative to the project root, so the project works from any folder on any machine.
+"""
+import os
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+MODEL_DIR = os.path.join(ROOT, "model")
+MODEL_PATH = os.path.join(MODEL_DIR, "qrsim_xgb.json")
+META_PATH = os.path.join(MODEL_DIR, "qrsim_xgb_meta.json")
+REPORTS_DIR = os.path.join(ROOT, "reports")
+
+DATA_DIR = os.path.join(ROOT, "data")
+# Local SQLite files. Never committed (see .gitignore).
+HISTORY_PATH = os.environ.get("QTRUST_HISTORY_PATH", os.path.join(DATA_DIR, "payment_history.sqlite"))
+REF_STORE_PATH = os.environ.get("QTRUST_REF_PATH", os.path.join(DATA_DIR, "qr_refs.sqlite"))
+# Append-only decision log (one JSON line per assessment or analyst disposition). No amounts, no identifiers.
+DECISION_LOG_PATH = os.environ.get("QTRUST_DECISION_LOG", os.path.join(DATA_DIR, "decision_log.jsonl"))
+
+REGISTRY_PATH = os.path.join(ROOT, "registry", "merchants.json")
+KEY_DIR = os.path.join(ROOT, "local_keys")
+I18N_DIR = os.path.join(ROOT, "i18n")
+
+# QR payment amounts (DZD). Shared by the QR payload, the issuer and the pipeline.
+QR_MIN_DZD = 100.0
+QR_MAX_DZD = 500_000.0
+
+HISTORY_SALT_ENV = "QTRUST_HISTORY_SALT"
+DEFAULT_HISTORY_SALT = "qtrust-demo-salt"  # demonstration only; a deployment loads a secret salt
+
+DISCLAIMER_EN = (
+    "Research prototype. The model is trained on SYNTHETIC data (QR-Sim DZ), not on real Algerian "
+    "transactions. APPROVE, REVIEW and BLOCK are recommendations for a human analyst. A flagged payment is "
+    "a candidate case, not a confirmed fraud. Only an analyst disposition confirms fraud."
+)

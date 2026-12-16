@@ -81,8 +81,7 @@
     "decision.APPROVE": "Paiement sûr. Toutes les vérifications sont passées.",
     "decision.VERIFY": "Confirmez les détails avant de payer.",
     "decision.REVIEW": "Pause : le paiement doit être vérifié avant de continuer.",
-    "decision.HOLD": "Ne payez pas. Ce QR n'a pas pu être confirmé.",
-    "decision.BLOCK": "Bloqué par la politique.",
+    "decision.BLOCK": "Ne payez pas maintenant. Ce paiement est en attente jusqu'à vérification.",
     "level.VERIFIED": "Vérifié",
     "level.EXPIRED": "Expiré",
     "level.INCOMPLETE": "Incomplet",
@@ -122,7 +121,6 @@
     "reason.PAYMENT_DETAILS_REQUIRED": "Saisissez le montant et la référence de paiement pour terminer la vérification.",
     "reason.UNVERIFIED": "Le QR n'a pas pu être vérifié.",
     "reason.default": "Une vérification n'a pas réussi.",
-    "reason.ai_verify": "Le modèle de risque vous demande de confirmer les détails avant de payer.",
     "reason.ai_review": "Le modèle de risque demande une vérification avant de payer.",
     "an.title": "Revue de cas QR (analyste)",
     "an.caption": "Toutes les vérifications d'intégrité et le résultat du modèle de risque pour le dernier QR vérifié dans la vue client.",
@@ -142,6 +140,7 @@
     "an.checks": "Vérifications d'intégrité",
     "an.ai": "Modèle de risque",
     "an.ai_none": "Aucun résultat du modèle de risque pour ce cas (le QR ne contenait pas de transaction).",
-    "an.technical": "Détails techniques (JSON)"
+    "an.technical": "Détails techniques (JSON)",
+    "reason.ai_block": "Le modèle de risque demande de retenir ce paiement jusqu'à vérification."
   }
 }

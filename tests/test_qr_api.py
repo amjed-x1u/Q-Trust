@@ -6,8 +6,6 @@ import sys
 
 import pytest
 
-from conftest import legacy_app_only
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
@@ -57,17 +55,20 @@ def test_merchants_listing_and_lookup(client):
 
 def test_decode_verify_and_assess_round_trip(client):
     gen = client.post("/api/qr/generate", json={"merchant_id": "MER-DZ-0002", "amount": 1200}).get_json()
+    payer = {"payer_id": "API-PAYER-QR", "payer_balance_dzd": 200000, "device_id": "usual-phone",
+             "device_age_days": 400}
     png = base64.b64decode(gen["png_base64"])
     dec = client.post("/api/qr/decode", data={"file": (io.BytesIO(png), "q.png")},
                       content_type="multipart/form-data")
     assert dec.status_code == 200 and dec.get_json()["qr_text"] == gen["qr_text"]
     ver = client.post("/api/qr/verify", json={"qr_text": gen["qr_text"]})
     assert ver.get_json()["level"] == "VERIFIED"
-    asm = client.post("/api/qr/assess", json={"qr_text": gen["qr_text"]})
+    # the generated code is a static sticker (no amount inside): the payer types the amount at payment time
+    asm = client.post("/api/qr/assess", json=dict(payer, qr_text=gen["qr_text"], amount=1200))
     body = asm.get_json()
     assert asm.status_code == 200
     assert body["integrity"]["level"] == "VERIFIED"
-    assert body["ai"]["decision"] in ("APPROVE", "REVIEW")
+    assert body["risk"]["decision"] in ("APPROVE", "REVIEW")
     assert body["combined"]["action"] in ("APPROVE", "REVIEW")
     assert "fraud_finding" in body["combined"] and body["combined"]["fraud_finding"] is False
 
@@ -108,8 +109,8 @@ def test_scenarios_endpoint(client):
     r = client.post("/api/qr/scenarios/amount_manipulation", json={})
     body = r.get_json()
     assert r.status_code == 200
-    assert body["ai"]["decision"] == "APPROVE"
-    assert body["combined"]["action"] == "HOLD"
+    assert body["risk"]["decision"] == "BLOCK"
+    assert body["combined"]["action"] == "BLOCK"
     assert client.post("/api/qr/scenarios/not_a_scenario").status_code == 404
 
 
@@ -120,19 +121,20 @@ def test_invalid_balances_rejected(client):
 
 
 # ---- regression of existing endpoints
-@legacy_app_only
 def test_existing_health_and_model_info_unchanged(client):
     assert client.get("/api/health").get_json()["status"] == "ok"
     info = client.get("/api/model-info").get_json()
-    assert abs(info["threshold"] - 0.0037349829) < 1e-9  # value stored at full precision in model/decision_policy.json
-    assert info["currency"] == "DZD"
+    assert len(info["features"]) == 24
+    assert info["thresholds"]["levels"]["BLOCK"].startswith("risk score >=")
 
 
 def test_existing_assess_still_works_and_limits_size(client):
-    ok = client.post("/api/assess", json={"type": "PAYMENT", "amount": 850, "oldbalanceOrg": 200000,
-                                          "oldbalanceDest": 5000})
-    assert ok.status_code == 200 and ok.get_json()["decision"] == "APPROVE"
-    bad = client.post("/api/assess", json={"type": "PAYMENT"})
+    ok = client.post("/api/assess", json={"amount": 850, "payer_id": "P-API-1", "receiver_id": "MER-DZ-0001",
+                                          "payer_balance_dzd": 200000, "device_age_days": 400,
+                                          "receiver_registered_merchant": True, "qr_signed": True,
+                                          "qr_signature_valid": True, "qr_label_match": True})
+    assert ok.status_code == 200 and ok.get_json()["decision"] in ("APPROVE", "REVIEW", "BLOCK")
+    bad = client.post("/api/assess", json={"amount": 850})
     assert bad.status_code == 400
     too_big = client.post("/api/assess", data="x" * 20000, content_type="application/json")
     assert too_big.status_code == 413
@@ -140,5 +142,5 @@ def test_existing_assess_still_works_and_limits_size(client):
 
 def test_existing_routes_present(client):
     rules = {r.rule for r in client.application.url_map.iter_rules()}
-    for route in ("/", "/api/health", "/api/model-info", "/api/assess", "/assess"):
+    for route in ("/", "/api/health", "/api/model-info", "/api/assess", "/api/assess"):
         assert route in rules

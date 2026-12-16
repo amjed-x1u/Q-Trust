@@ -15,15 +15,15 @@ from conftest import ROOT
 pytest.importorskip("streamlit")
 from streamlit.testing.v1 import AppTest  # noqa: E402
 
-import qtrust_i18n  # noqa: E402
-from merchant_registry import MerchantRegistry, provision_demo_keys  # noqa: E402
-from qr_pipeline import DEMO_PAYER_CONTEXT, assess_qr  # noqa: E402
-from qr_static import issue_static  # noqa: E402
-from qr_ui import analyst_checks, customer_summary  # noqa: E402
-from replay_store import ReplayStore  # noqa: E402
-from qtrust_i18n import ui  # noqa: E402
+from qtrust import i18n as qtrust_i18n  # noqa: E402
+from qtrust.qr.registry import MerchantRegistry, provision_demo_keys  # noqa: E402
+from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr  # noqa: E402
+from qtrust.qr.static import issue_static  # noqa: E402
+from qtrust.qr.ui import analyst_checks, customer_summary  # noqa: E402
+from qtrust.qr.replay import ReplayStore  # noqa: E402
+from qtrust.i18n import ui  # noqa: E402
 
-NOW = int(time.time())
+NOW = 1797328800  # fixed daytime moment, 15 Dec 2026 11:00 Algeria: the model reacts to the hour
 SHIPPED_REGISTRY = os.path.join(ROOT, "registry", "merchants.json")
 ARABIC = re.compile("[" + chr(0x0621) + "-" + chr(0x064A) + "]")
 PAGE_CUSTOMER = os.path.join(ROOT, "app_pages", "customer_qr.py")
@@ -60,8 +60,8 @@ def test_interface_strings_are_not_empty_and_arabic_is_arabic():
     for lang in ("en", "fr", "ar"):
         for key, value in qtrust_i18n.bundle(lang)["ui"].items():
             assert value.strip(), (lang, key)
-    assert ARABIC.search(ui("decision.HOLD", "ar"))
-    assert not ARABIC.search(ui("decision.HOLD", "en"))
+    assert ARABIC.search(ui("decision.BLOCK", "ar"))
+    assert not ARABIC.search(ui("decision.BLOCK", "en"))
 
 
 def test_missing_language_falls_back_to_english_and_unknown_key_fails():
@@ -100,7 +100,7 @@ def test_sticker_swap_names_both_merchants_and_blocks_payment(env, service):
                        payer_context=DEMO_PAYER_CONTEXT, now=NOW, amount=850, payment_ref="PAYBBB2222",
                        expected_merchant_id="MER-DZ-0001")
     s = customer_summary(result, env["registry"], "MER-DZ-0001", "en", amount=850)
-    assert s["action"] == "HOLD" and s["can_pay"] is False
+    assert s["action"] == "BLOCK" and s["can_pay"] is False
     assert s["wrong_merchant"] is True
     assert s["actual_name"] == env["registry"].merchant("MER-DZ-0002")["display_name"]
     assert s["expected_name"] == env["registry"].merchant("MER-DZ-0001")["display_name"]

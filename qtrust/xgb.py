@@ -1,0 +1,125 @@
+"""Portable XGBoost scoring (no xgboost library needed at runtime).
+
+Reads an XGBoost JSON model (binary:logistic) and reproduces xgboost's prediction exactly:
+
+    margin = logit(base_score) + sum(leaf value of tree t, for t in trees[0 : best_iteration + 1])
+    score  = sigmoid(margin)
+
+Split rule (xgboost): go LEFT when feature < split_condition (float32 comparison), otherwise RIGHT.
+Missing values follow default_left; the feature builder never produces missing values.
+
+Only the first best_iteration + 1 trees are used. The file also contains the trees grown after the
+best validation round (early-stopping patience); using them would NOT match the evaluated model.
+
+The score is a ranking score, not a calibrated probability of fraud. Decisions are made in qtrust/policy.py.
+"""
+import json
+import math
+import struct
+
+_F32 = struct.Struct("f")
+
+
+def f32(x):
+    """Round a Python float to the nearest float32 value (xgboost works in float32)."""
+    return _F32.unpack(_F32.pack(float(x)))[0]
+
+
+def _node_means(tree):
+    """Expected value of every node: leaf value for a leaf, else the hessian-weighted mean of its children."""
+    left, right, hess = tree["left_children"], tree["right_children"], tree["sum_hessian"]
+    leaf_value = tree["split_conditions"]
+    means = [0.0] * len(left)
+
+    def fill(n):
+        if left[n] == -1:
+            means[n] = float(leaf_value[n])
+        else:
+            fill(left[n])
+            fill(right[n])
+            hl, hr = float(hess[left[n]]), float(hess[right[n]])
+            means[n] = (hl * means[left[n]] + hr * means[right[n]]) / (hl + hr)
+        return means[n]
+
+    fill(0)
+    return means
+
+
+class XGBTreeModel:
+    def __init__(self, model_path, meta_path):
+        with open(model_path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        with open(meta_path, "r", encoding="utf-8") as f:
+            self.meta = json.load(f)
+
+        learner = raw["learner"]
+        if learner["objective"]["name"] != "binary:logistic":
+            raise ValueError("Only binary:logistic models are supported")
+        self.feature_names = list(learner["feature_names"])
+        if self.feature_names != list(self.meta["features"]):
+            raise ValueError("Feature order in the model does not match the metadata")
+        base = learner["learner_model_param"]["base_score"].strip("[]")
+        self.base_score = float(base)
+        self.base_margin = math.log(self.base_score / (1.0 - self.base_score))
+
+        self.best_iteration = int(self.meta["best_iteration"])
+        all_trees = learner["gradient_booster"]["model"]["trees"]
+        if len(all_trees) <= self.best_iteration:
+            raise ValueError("Model file has fewer trees than best_iteration + 1")
+        self.n_trees_in_file = len(all_trees)
+        self.trees = []
+        for t in all_trees[: self.best_iteration + 1]:
+            if any(s != 0 for s in t.get("split_type", [])):
+                raise ValueError("Categorical splits are not supported")
+            self.trees.append((
+                t["left_children"], t["right_children"], t["split_indices"],
+                [f32(v) for v in t["split_conditions"]], [bool(d) for d in t["default_left"]],
+                _node_means(t),
+            ))
+
+        self.name = self.meta.get("model", "Q-TRUST XGBoost")
+
+    def margin(self, x):
+        """x: list of feature values in self.feature_names order (float32-rounded inside)."""
+        xs = [f32(v) for v in x]
+        total = 0.0
+        for left, right, idx, cond, dleft, _w in self.trees:
+            n = 0
+            while left[n] != -1:
+                v = xs[idx[n]]
+                if v != v:  # NaN -> default direction
+                    n = left[n] if dleft[n] else right[n]
+                elif v < cond[n]:
+                    n = left[n]
+                else:
+                    n = right[n]
+            total += cond[n]  # leaf value is stored in split_conditions
+        return self.base_margin + total
+
+    def score(self, x):
+        m = self.margin(x)
+        return 1.0 / (1.0 + math.exp(-m))
+
+    def contributions(self, x):
+        """Per-feature contributions to the margin (Saabas path attribution), for explanations only.
+
+        Walking down each tree, the change in the node's expected value (the hessian-weighted mean of the
+        leaves below it, as in XGBoost's approx_contribs) is credited to the feature that was split on.
+        contributions + bias == margin exactly, and the values match xgboost
+        predict(pred_contribs=True, approx_contribs=True). Exact SHAP was computed offline on Kaggle.
+        """
+        xs = [f32(v) for v in x]
+        contrib = [0.0] * len(self.feature_names)
+        bias = self.base_margin
+        for left, right, idx, cond, dleft, w in self.trees:
+            n = 0
+            bias += w[0]
+            while left[n] != -1:
+                v = xs[idx[n]]
+                if v != v:
+                    nxt = left[n] if dleft[n] else right[n]
+                else:
+                    nxt = left[n] if v < cond[n] else right[n]
+                contrib[idx[n]] += w[nxt] - w[n]
+                n = nxt
+        return dict(zip(self.feature_names, contrib)), bias

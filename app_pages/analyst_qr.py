@@ -1,10 +1,10 @@
-"""Analyst view of the last QR check made in this session: every integrity check, the AI step, and the
+"""Analyst view of the last QR check made in this session: every integrity check, the risk step, and the
 payment reference status. The customer never sees this page.
 """
 import pandas as pd
 import streamlit as st
 
-from qr_ui import analyst_checks, merchant_from_registry
+from qtrust.qr.ui import analyst_checks, merchant_from_registry
 from ui_common import decision_badge, fmt_dzd, get_qr_registry, get_ref_store, t, ui_lang
 
 st.title(t("an.title"))
@@ -43,9 +43,13 @@ else:
     st.dataframe(pd.DataFrame(analyst_checks(result, ui_lang())), hide_index=True, width="stretch")
 
     st.markdown(f"**{t('an.ai')}**")
-    ai = result.get("ai")
-    if ai:
-        st.write(f"{ai['decision']} · Risk Score {ai['risk_score']:.5f} · threshold {ai['threshold']:.5f}")
+    risk = result.get("risk")
+    if risk:
+        th = risk["thresholds"]
+        st.write(f"{risk['decision']} · Risk score {risk['risk_score']:.4f} · review from "
+                 f"{th['review_from']:.4f} · block from {th['block_from']:.4f}")
+        for reason in risk["reasons"]:
+            st.write("- " + reason)
     else:
         st.caption(t("an.ai_none"))
 

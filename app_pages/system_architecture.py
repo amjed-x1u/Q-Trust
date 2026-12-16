@@ -1,76 +1,47 @@
+"""System architecture: how a payment moves through the prototype, and where each part lives."""
 import streamlit as st
 
 st.title("System architecture")
-st.caption("One prediction engine and one decision policy serve both the web API and this platform.")
+st.caption("From the QR code to the analyst's decision log. Each box is a file in this project.")
 
-st.markdown("""
-```
-            training/ (offline, reproducible)                         runtime (no scikit-learn required)
-  qtrust_dz_simulator.py ──► synthetic CSV (seed 2026, SHA-256 checked)
-            │
-  train_student_dz.py ─────► teacher (gradient boosting) ─► student decision tree
-  evaluate_and_benchmark.py ► reports/ (metrics, FP analysis, benchmark, PR curve)
-            │                                    │
-            ▼                                    ▼
-  model/qtrust_student_dz_portable.json   model/decision_policy.json  (T_review, T_block disabled)
-            │                                    │
-            └──────────────┬─────────────────────┘
-                           ▼
-                 qtrust_portable.py  ── scoring, decision path, contributions
-                           ▼
-                 qtrust_service.py   ── input validation, decision, plain-language explanation
-                  ▲                  ▲
-          app.py (Flask API)    streamlit_app.py (platform)
-          /api/assess, /api/...  pages in app_pages/, workflow in qtrust_workflow.py
-```
+st.markdown("### Flow of one payment")
+st.graphviz_chart("""
+digraph G {
+  rankdir=LR; node [shape=box, style="rounded,filled", fillcolor="#111A2E", fontcolor="#E8EEF9", color="#4F7CFF"];
+  edge [color="#8EA0C8"];
+  qr [label="QR code or payment form"];
+  integrity [label="QR integrity\\nqtrust/qr/integrity.py"];
+  feat [label="24 features\\nqtrust/features.py"];
+  hist [label="Payment history\\nqtrust/history.py (SQLite)"];
+  model [label="QR-Sim XGBoost\\nqtrust/xgb.py + model/"];
+  policy [label="Two thresholds\\nqtrust/policy.py"];
+  combine [label="Combined recommendation\\nqtrust/qr/decision.py"];
+  queue [label="Analyst queue\\nqtrust/workflow.py"];
+  log [label="Decision log\\ndata/decision_log.jsonl"];
+  qr -> integrity -> combine;
+  qr -> feat; hist -> feat -> model -> policy -> combine;
+  combine -> queue -> log;
+}
 """)
 
-st.subheader("Engine v3 (default since this release)")
-st.markdown("""
-```
-  Kaggle notebook (PaySim 6.36 M rows) ─► DZD localization ─► 22 pre-transaction features ─► XGBoost (GPU)
-            │                                                                                    │
-            ▼                                                                                    ▼
-  model/golden_cases_v3.json (500 cases, exact scores)              model/qtrust_xgb_v3.json + _meta.json
-                                     │                                         │
-                                     └────────► tests/test_xgb_v3.py ◄─────────┘   (0 mismatches required)
-  runtime:  receiver_history.py (SQLite) ─► qtrust_features.py ─► qtrust_xgb.py ─► qtrust_service_v3.py
-            qtrust_engine.py chooses the engine for app.py, the QR pipeline and this platform.
-```
-""")
-st.markdown("The diagram below describes the legacy Student DZ engine, still available with `QTRUST_ENGINE=legacy`.")
+st.markdown("### Components")
+st.markdown(
+    "| Part | File | What it does |\n"
+    "|---|---|---|\n"
+    "| Risk engine | `qtrust/engine.py` | Validates the payment, scores it, returns APPROVE, REVIEW or BLOCK with reasons |\n"
+    "| Features | `qtrust/features.py` | Builds the 24 pre-transaction features, the same definitions as training |\n"
+    "| History | `qtrust/history.py` | Earlier payments only, salted hashes of identifiers, written after acceptance |\n"
+    "| Model | `qtrust/xgb.py`, `model/qrsim_xgb.json` | Pure-Python XGBoost walker, no xgboost library needed at runtime |\n"
+    "| Policy | `qtrust/policy.py` | Two thresholds and plain-language reasons |\n"
+    "| QR layer | `qtrust/qr/` | Signed QR payloads (Ed25519), merchant registry, replay protection, integrity checks |\n"
+    "| Analyst workflow | `qtrust/workflow.py` | Queue, dispositions, audit entries, append-only decision log |\n"
+    "| Evaluation | `training/evaluate_qrsim.py` | Reproduces the test metrics, C1 counts and charts in `reports/qrsim/` |\n"
+    "| Training data | `training/generate_qrsim_dz.py` | Generates QR-Sim DZ, a synthetic dataset (seed 2026) |\n"
+    "| Web API | `app.py` | Flask: `/api/assess`, `/api/commit`, `/api/model-info`, QR endpoints (127.0.0.1 only) |\n"
+    "| Web app | `streamlit_app.py`, `app_pages/` | The screens for the bank, the customer and the analyst |\n")
 
-st.subheader("Components")
-st.markdown("""
-| Component | Role |
-|---|---|
-| `qtrust_portable.py` | Scores a transaction by walking the exported tree. Returns the decision path and per-split contributions. |
-| `qtrust_service.py` | Validates inputs (type, sign, ranges, QR limits). Applies the policy. Builds explanations. |
-| `model/decision_policy.json` | Thresholds, their validation source and the BLOCK status. Loaded at startup. |
-| `qtrust_workflow.py` | Analyst queue, dispositions and audit history (session-scoped in the demo). |
-| `app.py` | Flask API: `GET /api/health`, `GET /api/model-info`, `POST /api/assess`. Serves the static pages. |
-| `streamlit_app.py`, `app_pages/` | Presentation platform: dashboard, assessment, review queue, model evidence. |
-| `static/index.html`, `standalone_demo.html` | Browser versions. The standalone page embeds the model and runs in JavaScript. |
-| `training/` | Simulator, training, evaluation and benchmark scripts. |
-""")
-
-st.subheader("Why Flask and Streamlit both exist")
-st.markdown("""
-- **Flask** keeps a stable HTTP contract (`/api/assess`) that other systems can call and that the older web page uses.
-- **Streamlit** is the presentation and analyst workspace. It calls the same `QTrustService` directly, so no
-  second scoring code path is introduced.
-- Production use would need authentication, persistent storage and monitoring. None is implemented here.
-""")
-
-st.subheader("Known duplication")
-st.markdown("""
-The browser pages (`static/index.html`, `standalone_demo.html`) contain a JavaScript copy of the scorer. It is checked
-against the Python engine by `tests/test_js_consistency.py` (requires Node.js; skipped if absent).
-""")
-
-st.subheader("Data flow and privacy")
-st.markdown("""
-- Only four pre-transaction fields are scored. Outcome fields and identifiers are not used.
-- The audit history stores references, scores, decisions, explanations and dispositions. It does not store amounts or balances.
-- Nothing is sent to an external service.
-""")
+st.markdown("### Decision rules")
+st.markdown("- The risk score is compared with two thresholds chosen on the validation window only.\n"
+            "- A QR that fails an integrity check can raise the recommendation to VERIFY or BLOCK, never lower it.\n"
+            "- The final response is the highest of the QR and risk recommendations.\n"
+            "- Nothing is moved, blocked or confirmed as fraud by the system. Only an analyst disposition records an outcome.")

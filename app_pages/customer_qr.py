@@ -8,15 +8,15 @@ import secrets
 
 import streamlit as st
 
-from merchant_registry import DEFAULT_KEY_DIR
-from qr_payload import QRError
-from qr_pipeline import DEMO_PAYER_CONTEXT, assess_qr
-from qr_static import issue_static
-from qr_ui import customer_summary
-from ui_common import fmt_dzd, get_qr_registry, get_ref_store, get_service, t, ui_lang
+from qtrust.qr.registry import DEFAULT_KEY_DIR
+from qtrust.qr.payload import QRError
+from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr
+from qtrust.qr.static import issue_static
+from qtrust.qr.ui import customer_summary
+from ui_common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, t, ui_lang
 
 registry = get_qr_registry()
-service = get_service()
+service = get_engine()
 lang = ui_lang()
 active = [m for m in registry.list_public() if m["status"] == "active"]
 ids = [m["merchant_id"] for m in active]

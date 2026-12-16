@@ -17,17 +17,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-from merchant_registry import MerchantRegistry, provision_demo_keys  # noqa: E402
-from qr_integrity import verify_qr  # noqa: E402
-from qr_issuer import issue_payload  # noqa: E402
-from qr_payload import PREFIX, QRError, encode_payload, parse_payload  # noqa: E402
-from qr_pipeline import DEMO_PAYER_CONTEXT, assess_qr  # noqa: E402
-from qr_scenarios import SCENARIO_IDS, build_scenario, run_scenario  # noqa: E402
-from qr_static import (DEFAULT_STATIC_TTL_SECONDS, MAX_STATIC_TTL_SECONDS, STATIC_PREFIX,  # noqa: E402
+from qtrust.qr.registry import MerchantRegistry, provision_demo_keys  # noqa: E402
+from qtrust.qr.integrity import verify_qr  # noqa: E402
+from qtrust.qr.issuer import issue_payload  # noqa: E402
+from qtrust.qr.payload import PREFIX, QRError, encode_payload, parse_payload  # noqa: E402
+from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr  # noqa: E402
+from qtrust.qr.scenarios import SCENARIO_IDS, build_scenario, run_scenario  # noqa: E402
+from qtrust.qr.static import (DEFAULT_STATIC_TTL_SECONDS, MAX_STATIC_TTL_SECONDS, STATIC_PREFIX,  # noqa: E402
                        decode_static_text, encode_static, issue_static, parse_static)
-from replay_store import ReplayStore  # noqa: E402
+from qtrust.qr.replay import ReplayStore  # noqa: E402
 
-NOW = int(time.time())
+NOW = 1797328800  # fixed daytime moment, 15 Dec 2026 11:00 Algeria: the model reacts to the hour
 SHIPPED_REGISTRY = os.path.join(ROOT, "registry", "merchants.json")
 
 
@@ -169,7 +169,7 @@ def test_expected_merchant_match_passes(env):
 def test_sticker_swap_is_refused_by_the_pipeline(env, service):
     result = run_scenario("sticker_swap", service, env["registry"], DEMO_PAYER_CONTEXT, now=NOW,
                           key_dir=env["key_dir"])
-    assert result["combined"]["action"] == "HOLD"
+    assert result["combined"]["action"] == "BLOCK"
     assert "BENEFICIARY_MISMATCH" in _codes(result["integrity"])
     assert result["input"]["qr_type"] == "static"
 
@@ -258,20 +258,20 @@ def test_pipeline_uses_the_payer_amount_for_static_sticker(env, service):
                        amount=850, payment_ref="PAYCCCC333")
     assert result["integrity"]["level"] == "VERIFIED"
     assert result["transaction"]["amount"] == 850.0
-    assert result["ai"] is not None
+    assert result["risk"] is not None
 
 
-def test_pipeline_without_amount_runs_no_ai(env, service):
+def test_pipeline_without_amount_runs_no_risk_model(env, service):
     result = assess_qr(service, env["registry"], text=_static(env), payer_context=DEMO_PAYER_CONTEXT, now=NOW)
     assert result["integrity"]["level"] == "INCOMPLETE"
-    assert result["transaction"] is None and result["ai"] is None
+    assert result["transaction"] is None and result["risk"] is None
     assert result["combined"]["action"] == "VERIFY"
 
 
 def test_replayed_qr_scenario_is_refused_on_second_use(env, service):
     result = run_scenario("replayed_qr", service, env["registry"], DEMO_PAYER_CONTEXT, now=NOW,
                           key_dir=env["key_dir"])
-    assert result["combined"]["action"] == "HOLD"
+    assert result["combined"]["action"] == "BLOCK"
     assert "REPLAY" in _codes(result["integrity"])
     assert "First use" in result["input"]["description"]
 
@@ -292,7 +292,7 @@ def client():
 
 @pytest.fixture
 def memory_refs(monkeypatch):
-    import qr_api
+    from qtrust.qr import api as qr_api
     store = ReplayStore(":memory:")
     monkeypatch.setitem(qr_api._state, "ref_store", store)
     return store
@@ -321,7 +321,7 @@ def test_api_assess_sticker_swap_is_held(client):
     r = client.post("/api/qr/assess", json={"qr_text": gen["qr_text"], "amount": 850,
                                              "payment_ref": "PAYAPI00001", "expected_merchant_id": "MER-DZ-0001"})
     assert r.status_code == 200
-    assert r.get_json()["combined"]["action"] == "HOLD"
+    assert r.get_json()["combined"]["action"] == "BLOCK"
 
 
 def test_api_consume_ref_blocks_second_payment(client, memory_refs):
@@ -331,7 +331,7 @@ def test_api_consume_ref_blocks_second_payment(client, memory_refs):
     assert first["integrity"]["level"] == "VERIFIED"
     second = client.post("/api/qr/assess", json=body).get_json()
     assert "REPLAY" in second["integrity"]["failures"]
-    assert second["combined"]["action"] == "HOLD"
+    assert second["combined"]["action"] == "BLOCK"
 
 
 def test_api_without_consume_does_not_record_references(client, memory_refs):

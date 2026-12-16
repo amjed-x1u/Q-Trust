@@ -81,8 +81,7 @@
     "decision.APPROVE": "Safe to pay. All checks passed.",
     "decision.VERIFY": "Confirm the details before you pay.",
     "decision.REVIEW": "Pause: the payment needs a review before it can continue.",
-    "decision.HOLD": "Do not pay. This QR could not be confirmed.",
-    "decision.BLOCK": "Blocked by policy.",
+    "decision.BLOCK": "Do not pay now. This payment is on hold until it has been checked.",
     "level.VERIFIED": "Verified",
     "level.EXPIRED": "Expired",
     "level.INCOMPLETE": "Incomplete",
@@ -122,7 +121,6 @@
     "reason.PAYMENT_DETAILS_REQUIRED": "Enter the amount and payment reference to finish the check.",
     "reason.UNVERIFIED": "The QR could not be verified.",
     "reason.default": "A check did not pass.",
-    "reason.ai_verify": "The risk model asks you to confirm the details before paying.",
     "reason.ai_review": "The risk model asks for a review before paying.",
     "an.title": "QR case review (analyst)",
     "an.caption": "Every integrity check and the risk-model result for the last QR checked in the customer view.",
@@ -142,6 +140,7 @@
     "an.checks": "Integrity checks",
     "an.ai": "Risk model",
     "an.ai_none": "No risk-model result for this case (the QR did not carry a transaction).",
-    "an.technical": "Technical details (JSON)"
+    "an.technical": "Technical details (JSON)",
+    "reason.ai_block": "The risk model asks for this payment to be held until it has been checked."
   }
 }

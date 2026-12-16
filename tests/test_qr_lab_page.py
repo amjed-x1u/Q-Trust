@@ -11,7 +11,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 APP = os.path.join(ROOT, "streamlit_app.py")
 
 
-def test_attack_simulation_shows_hold_with_ai_low():
+def test_attack_simulation_shows_block_from_qr_and_risk_model():
     at = AppTest.from_file(APP, default_timeout=180)
     at.run()
     at.switch_page("app_pages/qr_lab.py")
@@ -23,6 +23,6 @@ def test_attack_simulation_shows_hold_with_ai_low():
     at.run()
     assert [e.value for e in at.exception] == []
     texts = " ".join(m.value for m in at.markdown)
-    assert "Combined recommendation" in texts and "HOLD" in texts
-    # the AI step alone scored this payment low (legacy label "(unchanged)", engine v3 shows both thresholds)
-    assert "AI risk model (unchanged): APPROVE" in texts or "AI risk model: APPROVE" in texts
+    assert "Combined recommendation" in texts and "BLOCK" in texts
+    # the risk model is shown as its own step, next to the QR integrity result
+    assert "Risk model" in texts

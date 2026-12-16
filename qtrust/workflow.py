@@ -1,0 +1,270 @@
+"""Analyst review workflow and audit history (pure Python, no UI).
+
+Rules enforced here:
+  * A model decision (APPROVE / VERIFY / REVIEW / BLOCK) is never a confirmed fraud case.
+  * Only an analyst action can set a case to CONFIRMED_FRAUD, LEGITIMATE or ESCALATED.
+  * Case status changes follow the explicit TRANSITIONS table below. Final outcomes are terminal.
+  * Every accepted change appends exactly one audit event. Rejected changes append nothing.
+  * The audit history stores no amounts, balances or account data: only a reference,
+    timestamps, model version, score, decision, short explanation, status change and an
+    optional analyst reason (with a guard against long digit runs, which look like account numbers).
+
+Status model
+  OPEN             Assessed by the model (VERIFY, REVIEW or BLOCK decision), awaiting initial analyst review.
+  ESCALATED        Sent for second review. Still in the queue; distinct label from OPEN.
+  CONFIRMED_FRAUD  Final. Set only by an analyst.
+  LEGITIMATE       Final. Set only by an analyst.
+
+Persistence: the Streamlit app keeps these objects in st.session_state. That state lasts only
+while the browser session runs. It is NOT permanent storage; the UI says so.
+"""
+import re
+import uuid
+from datetime import datetime, timezone
+
+OPEN = "OPEN"
+ESCALATED = "ESCALATED"
+CONFIRMED_FRAUD = "CONFIRMED_FRAUD"
+LEGITIMATE = "LEGITIMATE"
+
+STATUS_LABELS = {
+    OPEN: "Awaiting Initial Review",
+    ESCALATED: "Escalated (Second Review)",
+    CONFIRMED_FRAUD: "Confirmed Fraud",
+    LEGITIMATE: "Legitimate",
+}
+# Analyst Dispositions are the only way to leave OPEN or ESCALATED.
+ANALYST_ACTIONS = (CONFIRMED_FRAUD, LEGITIMATE, ESCALATED)
+FINAL_STATUSES = frozenset({CONFIRMED_FRAUD, LEGITIMATE})
+QUEUE_STATUSES = frozenset({OPEN, ESCALATED})
+
+# Transition policy: current status -> statuses an analyst may move it to.
+# Final statuses have no outgoing transitions. Repeating the current status is not a transition.
+TRANSITIONS = {
+    OPEN: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
+    ESCALATED: frozenset({CONFIRMED_FRAUD, LEGITIMATE}),
+    CONFIRMED_FRAUD: frozenset(),
+    LEGITIMATE: frozenset(),
+}
+
+REF_PATTERN = re.compile(r"^TX-[0-9A-F]{10}$")
+MAX_REASON_CHARS = 500
+_LONG_DIGITS = re.compile(r"\d{9,}")  # account, card or national-ID-like digit runs
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+class WorkflowError(ValueError):
+    """Base class. Messages are short and safe to show to an analyst."""
+
+
+class UnknownCase(WorkflowError):
+    pass
+
+
+class InvalidAction(WorkflowError):
+    pass
+
+
+class InvalidTransition(WorkflowError):
+    pass
+
+
+class InvalidReason(WorkflowError):
+    pass
+
+
+def utc_now_iso():
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+
+
+def status_label(status):
+    return STATUS_LABELS.get(status, status)
+
+
+def can_transition(status, target):
+    """True when the analyst policy allows moving a case from `status` to `target`."""
+    return target in TRANSITIONS.get(status, frozenset())
+
+
+def validate_reference(ref):
+    if not isinstance(ref, str) or not REF_PATTERN.match(ref):
+        raise UnknownCase("Invalid case reference.")
+    return ref
+
+
+def validate_reason(reason):
+    """Return the stripped reason ('' when none). Raises InvalidReason."""
+    if reason is None:
+        return ""
+    if not isinstance(reason, str):
+        raise InvalidReason("The reason must be text.")
+    text = reason.strip()
+    if len(text) > MAX_REASON_CHARS:
+        raise InvalidReason(f"The reason must be at most {MAX_REASON_CHARS} characters.")
+    if _CONTROL_CHARS.search(text):
+        raise InvalidReason("The reason contains control characters.")
+    if _LONG_DIGITS.search(text):
+        raise InvalidReason("Do not enter account, card or ID numbers in the reason.")
+    return text
+
+
+def get_case(store, ref):
+    ref = validate_reference(ref)
+    try:
+        return store["cases"][ref]
+    except KeyError:
+        raise UnknownCase(f"No case with reference {ref}.") from None
+
+
+def new_reference(store):
+    while True:
+        ref = "TX-" + uuid.uuid4().hex[:10].upper()
+        if ref not in store["cases"]:
+            return ref
+
+
+def record_assessment(store, result):
+    """Create a review case from a service result and append one ASSESSED audit entry.
+
+    `store` is a dict with keys "cases" (ref -> case) and "audit" (list). Returns the case.
+    A case is created for every decision, so the analyst can inspect APPROVE cases too;
+    the queue view filters them out by default.
+    """
+    ref = new_reference(store)
+    ts = utc_now_iso()
+    case = {
+        "ref": ref,
+        "created_utc": ts,
+        "decision": result["decision"],
+        "risk_score": result["risk_score"],
+        "model_version": result["model"]["version"],
+        "explanation": result["explanation"]["text"],
+        "transaction": dict(result["transaction"]),  # kept in memory for the demo only
+        "status": OPEN,
+        "status_utc": None,
+        "reason": "",
+        "latency_ms": result.get("latency_ms"),
+        "engine": result["model"].get("engine", "qrsim"),
+        "language": result["explanation"].get("language", "en"),
+        # The reasons and signals are stored with the case, so the analyst sees what the model saw at decision time.
+        "reasons": list(result.get("reasons", [])),
+        "signals": [dict(s) for s in result.get("signals", [])],
+        "thresholds": result.get("thresholds"),
+    }
+    store["cases"][ref] = case
+    store["audit"].append(audit_entry(case, event="ASSESSED", ts=ts, from_status="", to_status=OPEN))
+    return case
+
+
+def audit_entry(case, event, ts=None, from_status="", to_status=None, reason=""):
+    """Audit line without amounts, balances or account identifiers."""
+    return {
+        "ref": case["ref"],
+        "timestamp_utc": ts or utc_now_iso(),
+        "event": event,
+        "model_version": case["model_version"],
+        "risk_score": round(case["risk_score"], 8),
+        "decision": case["decision"],
+        "explanation": case["explanation"],
+        "from_status": from_status,
+        "to_status": to_status if to_status is not None else case["status"],
+        "reason": reason,
+    }
+
+
+def apply_disposition(store, ref, action, reason=""):
+    """Apply an analyst action to a case.
+
+    Raises UnknownCase, InvalidAction, InvalidReason or InvalidTransition (all WorkflowError).
+    On error nothing is changed and no audit event is written.
+    """
+    case = get_case(store, ref)
+    if action not in ANALYST_ACTIONS:
+        raise InvalidAction(f"Unknown analyst action: {action!r}.")
+    reason = validate_reason(reason)
+    current = case["status"]
+    if action == current:
+        raise InvalidTransition(f"Case {case['ref']} is already '{status_label(current)}'.")
+    if not can_transition(current, action):
+        if current in FINAL_STATUSES:
+            raise InvalidTransition(
+                f"Case {case['ref']} is final ('{status_label(current)}') and cannot be changed.")
+        raise InvalidTransition(
+            f"Case {case['ref']} cannot move from '{status_label(current)}' to '{status_label(action)}'.")
+    ts = utc_now_iso()
+    case["status"] = action
+    case["status_utc"] = ts
+    case["reason"] = reason
+    event = "ESCALATED" if action == ESCALATED else "DISPOSITION"
+    store["audit"].append(audit_entry(case, event=event, ts=ts, from_status=current,
+                                      to_status=action, reason=reason))
+    return case
+
+
+def queue(store, include_approved=False):
+    """Cases waiting for an analyst outcome (OPEN or ESCALATED), newest first.
+
+    APPROVE cases are excluded unless include_approved=True.
+    """
+    items = [c for c in store["cases"].values()
+             if c["status"] in QUEUE_STATUSES and (include_approved or c["decision"] != "APPROVE")]
+    return sorted(items, key=lambda c: c["created_utc"], reverse=True)
+
+
+def summary(store):
+    cases = list(store["cases"].values())
+    decisions = {"APPROVE": 0, "VERIFY": 0, "REVIEW": 0, "BLOCK": 0}
+    for c in cases:
+        decisions[c["decision"]] = decisions.get(c["decision"], 0) + 1
+    statuses = {s: 0 for s in STATUS_LABELS}
+    for c in cases:
+        statuses[c["status"]] = statuses.get(c["status"], 0) + 1
+    latencies = [c["latency_ms"] for c in cases if c.get("latency_ms") is not None]
+    final_total = statuses[LEGITIMATE] + statuses[CONFIRMED_FRAUD]
+    return {
+        "total": len(cases),
+        "decisions": decisions,
+        "statuses": statuses,
+        "open": statuses[OPEN],
+        "escalated": statuses[ESCALATED],
+        "confirmed_fraud": statuses[CONFIRMED_FRAUD],
+        "legitimate": statuses[LEGITIMATE],
+        # Share of analyst-final cases judged legitimate. This is NOT a measured model false-positive
+        # rate: it covers only the cases an analyst has reviewed in this session.
+        "legitimate_share_of_final": (statuses[LEGITIMATE] / final_total) if final_total else None,
+        "mean_latency_ms": (sum(latencies) / len(latencies)) if latencies else None,
+    }
+
+
+def new_store():
+    return {"cases": {}, "audit": []}
+
+
+def append_decision_log(entry, path=None):
+    """Append one audit entry as a JSON line to the decision log (data/decision_log.jsonl by default).
+
+    The entry has no amounts, balances or identifiers (see audit_entry). The log is append-only: this
+    function never rewrites or deletes lines.
+    """
+    import json
+    import os
+    from qtrust import config
+
+    path = path or config.DECISION_LOG_PATH
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    with open(path, "a", encoding="utf-8") as f:
+        f.write(json.dumps(entry, ensure_ascii=False, sort_keys=True) + "\n")
+
+
+def read_decision_log(path=None, limit=500):
+    """Most recent `limit` log lines (newest last). Missing file -> empty list."""
+    import json
+    import os
+    from qtrust import config
+
+    path = path or config.DECISION_LOG_PATH
+    if not os.path.exists(path):
+        return []
+    with open(path, "r", encoding="utf-8") as f:
+        lines = f.readlines()
+    return [json.loads(line) for line in lines[-limit:] if line.strip()]

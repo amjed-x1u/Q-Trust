@@ -1,33 +1,39 @@
-"""Shared fixtures. Tests run from any folder: python -m pytest -q (from the project folder)."""
+"""Shared test setup. Tests never touch the real payment history or decision log: they use memory."""
 import os
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+sys.path.insert(0, ROOT)
+# Set before any qtrust module reads the environment.
+os.environ.setdefault("QTRUST_HISTORY_PATH", ":memory:")
+os.environ.setdefault("QTRUST_DECISION_LOG", os.path.join(ROOT, "data", "test_decision_log.jsonl"))
+os.environ.setdefault("QTRUST_REF_PATH", os.path.join(ROOT, "data", "test_qr_refs.sqlite"))
 
 import pytest  # noqa: E402
 
-# Tests never write the receiver history to disk.
-os.environ.setdefault("QTRUST_HISTORY_PATH", ":memory:")
-
-from qtrust_engine import engine_name  # noqa: E402
-
-ENGINE = engine_name()
-# Tests that check numbers of the legacy Student DZ engine through the Flask app run only when the app uses it
-# (QTRUST_ENGINE=legacy). The legacy engine itself is still tested directly in every run.
-legacy_app_only = pytest.mark.skipif(ENGINE != "legacy", reason="Flask app runs engine v3; legacy numbers checked with QTRUST_ENGINE=legacy")
-v3_app_only = pytest.mark.skipif(ENGINE != "v3", reason="checks the Flask app with engine v3")
-
-from qtrust_portable import QTrustPortableModel, DEFAULT_MODEL_PATH, DEFAULT_POLICY_PATH  # noqa: E402
-from qtrust_service import QTrustService  # noqa: E402
+from qtrust.engine import QRSimEngine  # noqa: E402
+from qtrust.history import HistoryStore  # noqa: E402
 
 
-@pytest.fixture(scope="session")
-def model():
-    return QTrustPortableModel(DEFAULT_MODEL_PATH, policy_path=DEFAULT_POLICY_PATH)
+@pytest.fixture()
+def engine():
+    """A fresh engine with an empty in-memory history."""
+    return QRSimEngine(history=HistoryStore(":memory:", salt="test-salt"))
+
+
+@pytest.fixture()
+def base_tx():
+    """A plausible ordinary shop payment (valid input for QRSimEngine.validate)."""
+    return {
+        "amount": 850.0, "category": "grocery", "t": 1767225600 + 14 * 3600,
+        "payer_id": "PAYER-TEST-01", "receiver_id": "MER-DZ-0001", "device_id": "usual-phone",
+        "device_age_days": 400.0, "payer_balance_dzd": 60000.0, "payer_wilaya": 16, "receiver_wilaya": 16,
+        "is_p2p": False, "receiver_registered_merchant": True, "receiver_account_age_days": 900.0,
+        "qr_signed": True, "qr_signature_valid": True, "qr_label_match": True,
+    }
 
 
 @pytest.fixture(scope="session")
 def service():
-    return QTrustService()
+    """Session-wide engine for the QR tests (memory history; they do not commit payments)."""
+    return QRSimEngine(history=HistoryStore(":memory:", salt="test-session"))

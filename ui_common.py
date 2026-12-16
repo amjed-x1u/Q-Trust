@@ -1,94 +1,85 @@
-"""Shared helpers for the Streamlit platform (state, cached engine, report loading, labels).
+"""Shared helpers for the Streamlit app (state, cached engine, reports, labels, theme).
 
-Every page imports from here. The state keys are created in one place: init_state().
+Every page imports from here. Session state keys are created in one place: init_state().
 """
+import html
 import json
 import os
 
 import streamlit as st
 
-from qtrust_engine import build_service
-from qtrust_workflow import new_store
+from qtrust import config
+from qtrust import i18n as qtrust_i18n
+from qtrust.workflow import new_store
 
-BASE = os.path.dirname(os.path.abspath(__file__))
-REPORTS_DIR = os.path.join(BASE, "reports")
-CARD_PATH = os.path.join(BASE, "model", "model_card.json")
-EXAMPLES_PATH = os.path.join(BASE, "tests", "reference_cases.json")
+REPORTS_QRSIM = os.path.join(config.REPORTS_DIR, "qrsim")
+EVALUATION_PATH = os.path.join(REPORTS_QRSIM, "evaluation.json")
 
 TYPE_LABELS = {
-    "PAYMENT": "QR payment (PAYMENT)",
-    "TRANSFER": "Transfer (TRANSFER)",
-    "CASH_OUT": "Cash out (CASH_OUT)",
-    "CASH_IN": "Cash in (CASH_IN)",
-    "DEBIT": "Bill payment (DEBIT)",
+    "PAYMENT": "QR payment",
+    "P2P": "Person-to-person transfer",
 }
 
+# Colour is never the only signal: every badge also carries the decision word and an icon.
 DECISION_COLORS = {
-    "APPROVE": "#2EC4B6",   # cyan-green: low risk
-    "VERIFY": "#4F7CFF",    # blue: ask the customer to confirm
-    "REVIEW": "#F4B740",    # amber: verification recommended
-    "BLOCK": "#E5484D",     # red: policy block (never 'confirmed fraud')
+    "APPROVE": "#2EC4B6",  # teal: low risk
+    "VERIFY": "#4F7CFF",   # blue: confirm with the merchant first (QR could not be verified)
+    "REVIEW": "#F4B740",   # amber: candidate case for an analyst
+    "BLOCK": "#E5484D",    # red: recommend holding the payment until an analyst decides
 }
-
-
-@st.cache_resource(show_spinner="Loading the Q-TRUST model …")
-def get_service():
-    """One engine per server process. Raises if the model file is missing (no silent fallback)."""
-    return build_service(card=load_card())
-
-
-@st.cache_resource(show_spinner=False)
-def get_legacy_service():
-    """The previous Student DZ engine, kept for comparison pages."""
-    from qtrust_service import QTrustService
-    return QTrustService(card=load_card())
-
 
 LANG_OPTIONS = {"en": "English", "fr": "Français", "ar": "Arabic"}
 
 
+@st.cache_resource(show_spinner="Loading the Q-TRUST risk model …")
+def get_engine():
+    """One risk engine per server process, sharing one payment history."""
+    from qtrust.engine import QRSimEngine
+    from qtrust.history import HistoryStore
+    return QRSimEngine(history=HistoryStore(config.HISTORY_PATH))
+
+
+@st.cache_resource(show_spinner=False)
+def get_qr_registry():
+    """Merchant registry shared by the QR pages (one instance per server process)."""
+    from qtrust.qr.registry import MerchantRegistry
+    return MerchantRegistry()
+
+
+@st.cache_resource(show_spinner=False)
+def get_ref_store():
+    """Single-use payment references (SQLite), shared by the QR pages."""
+    from qtrust.qr.replay import ReplayStore
+    return ReplayStore()
+
+
+@st.cache_data(show_spinner=False)
+def load_evaluation():
+    """Metrics written by training/evaluate_qrsim.py. None if the report has not been generated."""
+    if not os.path.exists(EVALUATION_PATH):
+        return None
+    with open(EVALUATION_PATH, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
 def ui_lang():
-    """Language chosen in the sidebar for assessment explanations (en / fr / ar)."""
+    """Language chosen in the sidebar for explanations (en / fr / ar)."""
     return st.session_state.get("ui_lang", "en")
+
+
+def t(key, **values):
+    """Interface string in the language chosen in the sidebar."""
+    from qtrust.i18n import ui
+    return ui(key, ui_lang(), **values)
 
 
 def show_local_text(text, lang):
     """Show a translated explanation with the right text direction (Arabic is right-to-left)."""
     if not text:
         return
-    import html
-    import qtrust_i18n
     d = qtrust_i18n.direction(lang)
     st.markdown(f'<div dir="{d}" lang="{lang}" style="text-align:{"right" if d == "rtl" else "left"}">'
                 f"{html.escape(text)}</div>", unsafe_allow_html=True)
-
-
-@st.cache_data(show_spinner=False)
-def load_golden_v3():
-    path = os.path.join(BASE, "model", "golden_cases_v3.json")
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-@st.cache_data(show_spinner=False)
-def load_card():
-    with open(CARD_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-@st.cache_data(show_spinner=False)
-def load_evaluation_report():
-    path = os.path.join(REPORTS_DIR, "evaluation_report.json")
-    if not os.path.exists(path):
-        return None
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-
-@st.cache_data(show_spinner=False)
-def load_examples():
-    with open(EXAMPLES_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
 
 
 def init_state():
@@ -101,20 +92,12 @@ def init_state():
         st.session_state["ui_lang"] = "en"
     if "presentation_mode" not in st.session_state:
         st.session_state["presentation_mode"] = False
-    if "form_amount" not in st.session_state:
-        st.session_state["form_amount"] = 850.0
-        st.session_state["form_type"] = "PAYMENT"
-        st.session_state["form_orig"] = 45000.0
-        st.session_state["form_dest"] = 0.0
-        st.session_state["form_receiver"] = ""
-        st.session_state["form_merchant"] = True
-        st.session_state["form_hour"] = 14
 
 
 def decision_badge(decision):
-    """Coloured label with text, so the meaning never depends on colour alone."""
-    icon = {"APPROVE": ":material/check_circle:", "VERIFY": ":material/how_to_reg:", "REVIEW": ":material/visibility:",
-            "BLOCK": ":material/block:"}.get(decision, ":material/help:")
+    """Coloured label with text and an icon, so the meaning never depends on colour alone."""
+    icon = {"APPROVE": ":material/check_circle:", "VERIFY": ":material/how_to_reg:",
+            "REVIEW": ":material/visibility:", "BLOCK": ":material/block:"}.get(decision, ":material/help:")
     return f"{icon} **{decision}**"
 
 
@@ -130,33 +113,9 @@ def pct(x):
     return "n/a" if x is None else f"{100 * x:.1f}%"
 
 
-def is_v3(service):
-    return getattr(service, "engine", "legacy") == "v3"
-
-
-def t(key, **values):
-    """Interface string in the language chosen in the sidebar."""
-    from qtrust_i18n import ui
-    return ui(key, ui_lang(), **values)
-
-
-@st.cache_resource(show_spinner=False)
-def get_qr_registry():
-    """Merchant registry shared by the QR pages (one instance per server process)."""
-    from merchant_registry import MerchantRegistry, DEFAULT_REGISTRY_PATH
-    return MerchantRegistry(DEFAULT_REGISTRY_PATH)
-
-
-@st.cache_resource(show_spinner=False)
-def get_ref_store():
-    """Single-use payment references (SQLite), shared by the QR pages."""
-    from replay_store import ReplayStore
-    return ReplayStore()
-
-
 def direction_css(lang):
     """Right-to-left layout for Arabic. English and French add nothing."""
-    import qtrust_i18n
+    from qtrust import i18n as qtrust_i18n
     if qtrust_i18n.direction(lang) != "rtl":
         return ""
     return """<style>

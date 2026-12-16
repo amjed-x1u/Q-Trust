@@ -1,123 +1,89 @@
-"""Q-TRUST web server: serves the web page and the risk API from one address.
+"""Q-TRUST web server: the risk API and the QR payment API on one address (Flask).
 
-Run (development, local only):   python app.py
-Run (recommended on Windows):    waitress-serve --host=127.0.0.1 --port=5000 app:app
+Run (local only):   python app.py          (binds 127.0.0.1:5000, debug off)
+Run (recommended):  waitress-serve --host=127.0.0.1 --port=5000 app:app
 
-The engine is chosen in qtrust_engine.py (QTRUST_ENGINE=v3 by default: XGBoost v3, APPROVE / VERIFY / REVIEW;
-QTRUST_ENGINE=legacy: Student DZ). The Streamlit app uses the same engine.
-The models are trained on SYNTHETIC data only. VERIFY and REVIEW mean "confirmation recommended",
-never "fraud proven". BLOCK is disabled.
+The risk engine is qtrust.engine.QRSimEngine (QR-Sim XGBoost). Its training data is SYNTHETIC.
+APPROVE, REVIEW and BLOCK are recommendations for a human analyst. Nothing is blocked automatically.
 """
-import json
 import logging
 import os
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, jsonify, request
 
-from qtrust_engine import build_service, engine_name
-from qtrust_service_v3 import DISCLAIMER_V3
-from qtrust_service import DISCLAIMER_EN, QTrustService, ValidationError
-from qtrust_portable import DEFAULT_MODEL_PATH, DEFAULT_POLICY_PATH
-
-BASE = os.path.dirname(os.path.abspath(__file__))
-MODEL_PATH = os.environ.get("QTRUST_MODEL", DEFAULT_MODEL_PATH)
-POLICY_PATH = os.environ.get("QTRUST_POLICY", DEFAULT_POLICY_PATH)
-CARD_PATH = os.path.join(BASE, "model", "model_card.json")
+from qtrust import config
+from qtrust.engine import QRSimEngine, ValidationError
+from qtrust.history import HistoryStore
+from qtrust.qr.api import bp as qr_bp, init_qr
+from qtrust.qr.registry import MerchantRegistry, provision_demo_keys
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("qtrust")
 
-app = Flask(__name__, static_folder=os.path.join(BASE, "static"), static_url_path="/static")
+app = Flask(__name__, static_folder=os.path.join(config.ROOT, "static"), static_url_path="/static")
 app.json.ensure_ascii = False  # UTF-8 JSON, readable text
-# Global cap 3 MB: needed for QR image uploads. The JSON endpoints keep their own 16 KB limit (see assess).
+# Global cap 3 MB: needed for QR image uploads. The JSON endpoints keep their own 16 KB limit.
 app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024
 JSON_LIMIT_BYTES = 16 * 1024  # a transaction payload is tiny
 
-with open(CARD_PATH, "r", encoding="utf-8") as f:
-    CARD = json.load(f)
-ENGINE = engine_name()
-SERVICE = (QTrustService(MODEL_PATH, policy_path=POLICY_PATH, card=CARD) if ENGINE == "legacy"
-           else build_service("v3", card=CARD))
-
-# QR integrity layer (fictional demonstration merchants; test keys generated locally on first use)
-from merchant_registry import MerchantRegistry, provision_demo_keys  # noqa: E402
-from qr_api import bp as qr_bp, init_qr  # noqa: E402
-
+ENGINE = QRSimEngine(history=HistoryStore(config.HISTORY_PATH))
 QR_REGISTRY = MerchantRegistry()
 provision_demo_keys(QR_REGISTRY)
-init_qr(SERVICE, QR_REGISTRY)
+init_qr(ENGINE, QR_REGISTRY)
 app.register_blueprint(qr_bp)
 
 
 @app.get("/")
 def index():
-    return send_from_directory(app.static_folder, "index.html")
+    """Short description of the service. The web interface is the Streamlit app (run_streamlit.bat)."""
+    return jsonify({
+        "service": "Q-TRUST instant QR payment risk (prototype, synthetic training data)",
+        "web_interface": "run_streamlit.bat (Streamlit app on port 8501)",
+        "endpoints": ["/api/health", "/api/model-info", "/api/assess", "/api/commit",
+                      "/api/qr/generate", "/api/qr/verify", "/api/qr/assess", "/api/qr/scenarios"],
+    })
 
 
 @app.get("/api/health")
 def health():
-    return jsonify(status="ok", model=SERVICE.model.name, version=SERVICE.model.version,
-                   policy_version=SERVICE.model.policy.meta.get("policy_version"))
-
-
-def _model_info_v3():
-    m = SERVICE.model
-    meta = m.meta
-    return jsonify(
-        engine="v3", model=m.name, version=m.version, currency="DZD", algorithm="XGBoost (gradient boosted trees)",
-        xgboost_version=meta.get("xgboost_version"), trees_used=meta["best_iteration"] + 1,
-        features=m.feature_names, dropped_features=meta.get("dropped_features"),
-        threshold=m.policy.t_review, thresholds=m.policy.describe(), threshold_policy=meta["policy"].get("source"),
-        data_status=meta.get("data_status"), splits=meta.get("split"), dzd_scaling_factor=meta.get("dzd_scaling_factor"),
-        test_three_level=meta.get("test_three_level"), comparison=meta.get("comparison_v2_v3"),
-        shap_global_importance=meta.get("shap_global_importance"),
-        disclaimer_en=DISCLAIMER_V3,
-    )
+    return jsonify(status="ok", model=ENGINE.name, version=ENGINE.version)
 
 
 @app.get("/api/model-info")
 def model_info():
-    if ENGINE == "v3":
-        return _model_info_v3()
-    r = CARD.get("results", {})
-    pol = SERVICE.model.policy
-    return jsonify(
-        model=CARD.get("model_name"), version=CARD.get("version"), currency=CARD.get("currency"),
-        threshold=pol.t_review, thresholds={"t_review": pol.t_review, "t_block": pol.t_block,
-                                            "block_enabled": pol.block_enabled, **pol.describe()["levels"]},
-        threshold_policy=CARD.get("threshold_policy"),
-        data_status=CARD.get("data", {}).get("status"), splits=CARD.get("data", {}).get("splits"),
-        tree=CARD.get("tree"),
-        validation=r.get("student_dz", {}).get("validation"),
-        test=r.get("student_dz", {}).get("test"),
-        comparison={k: r.get(k, {}).get("test") for k in
-                    ("student_dz", "teacher_dz", "student_c_paysim", "student_dc_paysim",
-                     "baseline_rule_transfer_cashout_no_overdraft")},
-        recall_by_scenario=r.get("student_dz", {}).get("test_recall_by_scenario"),
-        limitations=CARD.get("limitations"), disclaimer_en=DISCLAIMER_EN,
-    )
+    return jsonify(ENGINE.info())
+
+
+def _read_transaction():
+    if request.content_length and request.content_length > JSON_LIMIT_BYTES:
+        return None, (jsonify(error="Request is too large."), 413)
+    data = request.get_json(silent=True)  # malformed JSON -> None -> clean 400 below
+    try:
+        return ENGINE.validate(data), None
+    except ValidationError as e:
+        return None, (jsonify(error=str(e)), 400)
 
 
 @app.post("/api/assess")
 def assess():
-    if request.content_length and request.content_length > JSON_LIMIT_BYTES:
-        return jsonify(error="Request is too large."), 413  # same 16 KB limit as before the QR layer
-    data = request.get_json(silent=True)  # malformed JSON -> None -> clean 400 below
-    try:
-        tx = SERVICE.validate(data)
-    except ValidationError as e:
-        return jsonify(error=str(e)), 400
-    if ENGINE == "v3":
-        result = SERVICE.assess(tx, lang=request.args.get("lang", "en"))
-    else:
-        result = SERVICE.assess(tx)
-    # Log only the decision and score: no amounts or balances in logs.
-    log.info("assess type=%s decision=%s score=%.5f", tx["type"], result["decision"], result["risk_score"])
+    """Score one payment. Read-only: nothing is written to the history."""
+    tx, error = _read_transaction()
+    if error:
+        return error
+    result = ENGINE.assess(tx)
+    # Log only the decision and score: no amounts, balances or identifiers in logs.
+    log.info("assess decision=%s score=%.5f", result["decision"], result["risk_score"])
     return jsonify(result)
 
 
-# Backward-compatible route used by the earlier guide
-app.add_url_rule("/assess", view_func=assess, methods=["POST"])
+@app.post("/api/commit")
+def commit():
+    """Record an accepted payment in the history, so later payments are scored against it."""
+    tx, error = _read_transaction()
+    if error:
+        return error
+    ENGINE.commit(tx)
+    return jsonify(committed=True, history=ENGINE.history.counts())
 
 
 @app.errorhandler(400)
