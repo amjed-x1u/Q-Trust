@@ -4,12 +4,13 @@ The shop scans or photographs the sticker on display. The same checks a payer's 
 """
 import streamlit as st
 
+from qtrust import community
 from qtrust.merchant_check import RENEW_DAYS, check_sticker
 from qtrust.qr.image import decode_image, generate_png
 from qtrust.qr.payload import QRError
 from qtrust.qr.scenarios import forged_sticker
 from qtrust.qr.static import issue_static
-from ui.common import get_qr_registry, init_state, t
+from ui.common import get_qr_registry, get_reports, init_state, t
 
 init_state()
 registry = get_qr_registry()
@@ -31,6 +32,11 @@ if not active:
 
 mid = st.selectbox(t("merch.shop"), list(names), format_func=lambda m: f"{names[m]} · {m}", key="merch_shop")
 st.caption(t("merch.shop_note"))
+_reports = get_reports().count(mid)
+if _reports >= community.WARN_AT:
+    st.error(t("rep.merchant_warn", n=_reports, days=community.WINDOW_DAYS), icon=":material/flag:")
+elif _reports:
+    st.info(t("rep.merchant_some", n=_reports, days=community.WINDOW_DAYS), icon=":material/flag:")
 
 # ------------------------------------------------------------------ check the sticker on display
 st.subheader(t("merch.check_title"))

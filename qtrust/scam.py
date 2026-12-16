@@ -20,6 +20,8 @@ The Darija texts are a first draft written for this prototype; have a native spe
 """
 import json
 
+from qtrust import community
+
 from qtrust.i18n import bundle
 
 PURPOSES = ("shop_here", "online_seller", "fine_or_bill", "asked_by_caller", "prize_or_investment",
@@ -32,7 +34,7 @@ SIGN_PATTERNS = {"on_call": "live_coaching", "posing_official": "staff_impersona
 STOP_PATTERNS = ("fine_by_qr", "caller_pressure", "prize_upfront", "live_coaching", "staff_impersonation",
                  "code_request", "fake_app")
 PATTERNS = ("live_coaching", "staff_impersonation", "code_request", "fake_app", "fine_by_qr", "caller_pressure", "prize_upfront", "online_prepay", "family_impersonation",
-            "drains_account", "unverified_payee", "new_receiver")
+            "drains_account", "unverified_payee", "new_receiver", "community_reports")
 DRAIN_SHARE = 0.8
 NEW_RECEIVER_DAYS = 30
 
@@ -40,7 +42,9 @@ NEW_RECEIVER_DAYS = 30
 def assess(purpose, facts, signs=()):
     """Scam level and matched patterns.
 
-    facts: amount, balance (DZD), payee_verified (QR verified against the registry), receiver_account_age_days.
+    facts: amount, balance (DZD), payee_verified (QR verified against the registry), receiver_account_age_days,
+           community_reports (other customers' reports on this merchant; counted even when shopping, because a
+           swapped sticker at a real shop is exactly where they help).
     signs: warning signs the payer ticked (see SIGNS); each one is a "stop", whatever the purpose.
     """
     if purpose not in PURPOSES:
@@ -55,6 +59,8 @@ def assess(purpose, facts, signs=()):
     if story:
         if story not in found:
             found.append(story)
+    if int(facts.get("community_reports") or 0) >= community.WARN_AT:
+        found.append("community_reports")
     if purpose != "shop_here":
         balance = float(facts.get("balance") or 0)
         if balance > 0 and float(facts.get("amount") or 0) >= DRAIN_SHARE * balance:

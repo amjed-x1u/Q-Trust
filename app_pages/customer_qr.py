@@ -6,17 +6,18 @@ confirmation screen, confirm. Confirming re-checks the QR and records its paymen
 """
 import html
 import secrets
+import time
 
 import streamlit as st
 
-from qtrust import agent, scam
+from qtrust import agent, community, limits, scam
 from qtrust.qr.registry import DEFAULT_KEY_DIR
 from qtrust.qr.payload import QRError
 from qtrust.qr.pipeline import DEMO_PAYER_CONTEXT, assess_qr
 from qtrust.qr.static import issue_static
 from qtrust.qr.scenarios import forged_sticker
 from qtrust.qr.ui import customer_summary, safety_checklist
-from ui.common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, icon_button, t, ui_lang
+from ui.common import fmt_dzd, get_engine, get_qr_registry, get_ref_store, get_reports, icon_button, t, ui_lang
 from ui.theme import TOKENS
 
 registry = get_qr_registry()
@@ -46,7 +47,8 @@ def scam_check(case, summary):
     merchant = registry.merchant(summary["merchant_id"]) if summary["merchant_id"] else None
     facts = {"amount": case["amount"], "balance": DEMO_PAYER_CONTEXT["payer_balance_dzd"],
              "payee_verified": summary["verified"],
-             "receiver_account_age_days": ((merchant or {}).get("metadata") or {}).get("account_age_days")}
+             "receiver_account_age_days": ((merchant or {}).get("metadata") or {}).get("account_age_days"),
+             "community_reports": get_reports().count(summary["merchant_id"]) if summary["merchant_id"] else 0}
     result = scam.assess(purpose, facts, signs)
     if result["level"] == "none":
         return False
@@ -76,9 +78,49 @@ def scam_check(case, summary):
     return not ack
 
 
+def limit_panel(state, now):
+    """The payer's own daily limit: what is left today, and a form to change it (a raise waits)."""
+    lim = limits.check(state, 0, now)
+    with st.expander(t("lim.title", left=fmt_dzd(lim["left"])), icon=":material/savings:"):
+        c1, c2 = st.columns(2)
+        c1.metric(t("lim.limit"), fmt_dzd(lim["limit"]), border=True)
+        c2.metric(t("lim.spent"), fmt_dzd(lim["spent"]), border=True)
+        if state.get("pending"):
+            st.info(t("lim.pending", value=fmt_dzd(state["pending"]["value"]),
+                      when=time.strftime("%Y-%m-%d %H:%M", time.localtime(state["pending"]["from_ts"]))),
+                    icon=":material/schedule:")
+        with st.form("lim_form", border=False):
+            value = st.number_input(t("lim.new"), min_value=limits.MIN_LIMIT_DZD, max_value=limits.MAX_LIMIT_DZD,
+                                    value=float(lim["limit"]), step=1000.0, key="lim_value")
+            if st.form_submit_button(t("lim.save"), icon=":material/save:"):
+                outcome = limits.set_limit(state, value, now)
+                st.toast(t("lim.saved_" + outcome, hours=limits.RAISE_DELAY_HOURS), icon=":material/savings:")
+                st.rerun()
+        st.caption(t("lim.help", hours=limits.RAISE_DELAY_HOURS))
+
+
+def report_box(merchant_id):
+    """Let the payer report this code as a scam. One report per customer and merchant counts."""
+    with st.popover(t("rep.button"), icon=":material/flag:"):
+        st.caption(t("rep.help"))
+        with st.form(f"rep_form_{merchant_id}", border=False):
+            reason = st.selectbox(t("rep.reason"), community.REASONS, format_func=lambda r: t("rep.r_" + r),
+                                  key=f"rep_reason_{merchant_id}")
+            if st.form_submit_button(t("rep.send"), type="primary", icon=":material/send:"):
+                new = get_reports().report(merchant_id, DEMO_PAYER_CONTEXT["payer_id"], reason)
+                st.session_state["rep_done"] = (merchant_id, "sent" if new else "already")
+        done = st.session_state.get("rep_done")
+        if done and done[0] == merchant_id:
+            st.success(t("rep." + done[1]), icon=":material/check_circle:")
+
+
 def new_reference():
     return "PAY" + secrets.token_hex(4).upper()
 
+
+if "cust_limits" not in st.session_state:
+    st.session_state["cust_limits"] = limits.new_state()
+limit_state = st.session_state["cust_limits"]
 
 if "cust_ref" not in st.session_state:
     st.session_state["cust_ref"] = new_reference()
@@ -106,6 +148,8 @@ with st.expander(t("cust.demo_header")):
         st.session_state.pop("cust_case", None)
         st.session_state["cust_ref"] = new_reference()
         st.warning(t("cust.fake_made", merchant=name_of(expected)), icon=":material/gpp_maybe:")
+
+limit_panel(limit_state, time.time())
 
 qr_text = st.text_area(t("cust.qr_text"), key="cust_qr_text", height=80, max_chars=1200)
 upload = st.file_uploader(t("cust.upload"), type=["png", "jpg", "jpeg"], key="cust_upload")
@@ -167,11 +211,20 @@ if case:
         scam_hold = False
         if not confirmed and summary["can_pay"]:
             scam_hold = scam_check(case, summary)
+        over_limit = False
+        if not confirmed and summary["can_pay"]:
+            lim = limits.check(limit_state, case["amount"], time.time())
+            if not lim["ok"]:
+                over_limit = True
+                st.error(t("lim.over", left=fmt_dzd(lim["left"]), limit=fmt_dzd(lim["limit"])), icon=":material/savings:")
+                st.caption(t("lim.over_help"))
+        if summary["merchant_id"]:
+            report_box(summary["merchant_id"])
         if confirmed:
             st.success(t("cust.done"), icon=":material/check_circle:")
         else:
             c1, c2 = st.columns(2)
-            if c1.button(t("cust.confirm"), type="primary", disabled=not summary["can_pay"] or scam_hold,
+            if c1.button(t("cust.confirm"), type="primary", disabled=not summary["can_pay"] or scam_hold or over_limit,
                          key="cust_confirm", icon=":material/payments:"):
                 # Re-check now and record the reference as used. A repeat of this payment is refused.
                 src = case["source"]
@@ -182,6 +235,7 @@ if case:
                 case["result"] = final
                 if final["combined"]["action"] == "APPROVE":
                     case["stage"] = "confirmed"
+                    limits.record(limit_state, case["amount"], time.time())
                     st.session_state["cust_ref"] = new_reference()
                 st.rerun()
             if c2.button(t("cust.cancel"), key="cust_cancel", icon=":material/restart_alt:"):

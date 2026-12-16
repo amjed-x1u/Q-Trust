@@ -56,6 +56,9 @@ DYNAMIC = (
     + [f"scam.p_{p}" for p in ("shop_here", "online_seller", "fine_or_bill", "asked_by_caller",
                                "prize_or_investment", "family_request", "other")]
     + [f"scam.s_{x}" for x in ("on_call", "posing_official", "asked_code", "install_app")]
+    + [f"rep.r_{r}" for r in ("asked_code", "posing_official", "swapped_sticker", "wrong_name", "fake_fine", "other")]
+    + [f"rep.status_{x}" for x in ("open", "confirmed", "dismissed")] + ["rep.sent", "rep.already"]
+    + [f"rep.mark_{x}" for x in ("confirmed", "dismissed")] + [f"lim.saved_{x}" for x in ("applied", "pending")]
     + [f"stress.{k}_{n}" for k in ("p", "d") for n in ("control_shopping", "ato_drain", "aged_mule", "fake_fine",
                                                        "registered_mule_shop", "slow_drip", "night_card_testing")]
     + [f"stress.c_device_{v}" for v in ("usual", "new")] + [f"stress.c_type_{v}" for v in ("shop", "p2p")]

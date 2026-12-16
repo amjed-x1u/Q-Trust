@@ -160,3 +160,11 @@ def get_accounts(path=None):
     from qtrust.accounts import AccountStore
 
     return AccountStore(path or config.ACCOUNTS_PATH)
+
+
+@st.cache_resource
+def get_reports(path=None):
+    """Community scam reports, opened once per process."""
+    from qtrust.community import ReportStore
+
+    return ReportStore(path or config.REPORTS_PATH)
