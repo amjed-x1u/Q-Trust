@@ -7,10 +7,12 @@ import pandas as pd
 import streamlit as st
 
 from qtrust import agent, assistant
-from qtrust.workflow import (AGENT_STATUSES, AWAITING_CUSTOMER, CONFIRMED_FRAUD, ESCALATED, FINAL_STATUSES,
-                             LEGITIMATE, MAX_REASON_CHARS, OPEN, WorkflowError, agent_decided, append_decision_log,
-                             apply_disposition, ask_customer, can_transition, customer_cases, queue,
-                             record_agent_decision, record_customer_answer, summary)
+from qtrust.workflow import (AGENT_STATUSES, AWAITING_CUSTOMER, AWAY_APPROVE_MAX_DZD, CONFIRMED_FRAUD, ESCALATED,
+                             FINAL_STATUSES, HOLD_HOURS, LEGITIMATE, MAX_REASON_CHARS, OPEN, WAIT_LIMIT_MINUTES,
+                             WorkflowError, agent_decided, agree_with_agent, append_decision_log, apply_disposition,
+                             ask_customer, away_stats, can_transition, customer_cases, expire_holds, is_unattended,
+                             queue, record_agent_decision, record_away_decision, record_customer_answer, recheck_pending,
+                             summary)
 from ui.common import decision_badge, fmt_dzd, fmt_score, init_state, pct, t, ui_lang
 
 
@@ -30,6 +32,12 @@ def use_note(ref, note):
     st.session_state[f"reason_{ref}"] = note[:MAX_REASON_CHARS]
 
 
+def log_new_events(before):
+    """Append to the decision log every audit event written since `before` (an index into store["audit"])."""
+    for entry in store["audit"][before:]:
+        append_decision_log(entry)
+
+
 def run_agent(case, mode):
     """Ask the decision agent about one case and record the result (recommendation or applied decision)."""
     out = agent.decide(case)
@@ -45,6 +53,19 @@ with st.container(border=True):
                                 label_visibility="collapsed") or "human"
     st.caption(t("rq.mode_help_" + mode))
     st.caption(t("rq.engine_" + agent.engine_name()))
+
+# ------------------------------------------------------------------ is an analyst available?
+with st.container(border=True):
+    st.markdown(f"**{t('rq.away_title')}**")
+    a1, a2 = st.columns(2)
+    on_duty = a1.toggle(t("rq.on_duty"), value=True, key="analyst_on_duty", help=t("rq.on_duty_help"))
+    away_allowed = a2.toggle(t("rq.away_allowed"), value=True, key="away_allowed", help=t("rq.away_allowed_help"))
+    st.caption(t("rq.away_limits", amount=fmt_dzd(AWAY_APPROVE_MAX_DZD), hours=HOLD_HOURS, minutes=WAIT_LIMIT_MINUTES))
+    if not on_duty:
+        if away_allowed and mode == "human":
+            st.warning(t("rq.away_active"), icon=":material/nightlight:")
+        elif not away_allowed:
+            st.info(t("rq.away_off"), icon=":material/pause_circle:")
 
 # ------------------------------------------------------------------ who handles REVIEW cases first
 with st.container(border=True):
@@ -68,6 +89,29 @@ if mode == "agent":
             st.session_state["queue_error"] = str(e)
     if pending:
         st.toast(t("rq.agent_auto_done", n=len(pending)), icon=":material/smart_toy:")
+# Holds that ran out with no analyst decision are cancelled (the money never left the payer's account).
+_before = len(store["audit"])
+_expired = expire_holds(store)
+log_new_events(_before)
+if _expired:
+    st.toast(t("rq.holds_expired", n=len(_expired)), icon=":material/timer_off:")
+
+if mode == "human" and away_allowed:
+    # No analyst available (nobody on duty, or a case waited too long): the agent acts within the away limits.
+    unattended = [c for c in queue(store)
+                  if c["status"] == OPEN and (c.get("agent") or {}).get("mode") not in ("agent", "away")
+                  and is_unattended(c, on_duty)]
+    for c in unattended:
+        _before = len(store["audit"])
+        try:
+            out = agent.decide(c)
+            record_away_decision(store, c["ref"], out["decision"], out["rationale"], out["source"])
+        except WorkflowError as e:
+            st.session_state["queue_error"] = str(e)
+        log_new_events(_before)
+    if unattended:
+        st.toast(t("rq.away_done", n=len(unattended)), icon=":material/smart_toy:")
+
 if review_mode == "customer":
     # REVIEW cases go to the customer first ("was this you?"); BLOCK cases always stay with an analyst.
     to_ask = [c for c in queue(store) if c["status"] == OPEN and c["decision"] == "REVIEW" and not c.get("customer")]
@@ -91,12 +135,28 @@ if with_customer:
     st.caption(t("rq.with_customer", n=with_customer))
 st.caption(t("rq.session_note"))
 
+# ------------------------------------------------------------------ re-check what the agent did alone
+stats = away_stats(store)
+if stats["total"]:
+    with st.container(border=True):
+        st.markdown(f"**{t('rq.recheck_title')}**")
+        r1, r2, r3 = st.columns(3)
+        r1.metric(t("rq.recheck_pending"), stats["pending"], border=True)
+        r2.metric(t("rq.recheck_agreed"), stats["agreed"], border=True)
+        r3.metric(t("rq.recheck_overridden"), stats["overridden"], border=True)
+        done_n = stats["agreed"] + stats["overridden"]
+        if done_n:
+            st.caption(t("rq.recheck_rate", agreed=stats["agreed"], n=done_n))
+        st.caption(t("rq.recheck_help"))
+
 # agent-decided and customer cases stay open to a human override
 open_cases = queue(store) + agent_decided(store) + customer_cases(store)
 if not open_cases:
     st.info(t("rq.empty"), icon=":material/inbox:")
 else:
-    labels = {c["ref"]: f"{c['ref']} · {c['decision']} · {status_label(c['status'])} · score {fmt_score(c['risk_score'])}"
+    open_cases = recheck_pending(store) + [c for c in open_cases if c not in recheck_pending(store)]
+    labels = {c["ref"]: (("↻ " if (c.get("away") or {}).get("recheck") == "pending" else "")
+                         + f"{c['ref']} · {c['decision']} · {status_label(c['status'])} · score {fmt_score(c['risk_score'])}")
               for c in open_cases}
     ref = st.selectbox(t("rq.open_case"), list(labels), format_func=lambda r: labels[r], key="queue_select")
     case = store["cases"][ref]
@@ -127,6 +187,23 @@ else:
             st.caption(t("rq.agent_source", source=verdict["source"]))
         else:
             st.caption(t("rq.agent_none"))
+        away = case.get("away")
+        if away:
+            st.info(t("rq.away_action_" + away["action"]), icon=":material/nightlight:")
+            if away.get("hold_until_utc") and current not in FINAL_STATUSES:
+                st.caption(t("rq.hold_until", time=away["hold_until_utc"].replace("T", " ")[:16] + " UTC"))
+            if away["recheck"] == "pending":
+                st.caption(t("rq.recheck_case_help"))
+                if st.button(t("rq.agree"), key=f"agree_{ref}", icon=":material/thumb_up:"):
+                    _before = len(store["audit"])
+                    try:
+                        agree_with_agent(store, ref, st.session_state.get(f"reason_{ref}", ""))
+                    except WorkflowError as e:
+                        st.session_state["queue_error"] = str(e)
+                    log_new_events(_before)
+                    st.rerun()
+            else:
+                st.caption(t("rq.recheck_done_" + away["recheck"]))
         if current == OPEN and st.button(t("rq.ask_agent"), key=f"ask_agent_{ref}", icon=":material/smart_toy:"):
             try:
                 run_agent(case, "human")  # human in control here: a recommendation only

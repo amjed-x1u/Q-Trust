@@ -20,13 +20,24 @@ Status model
   AWAITING_CUSTOMER  A REVIEW case sent to the customer for confirmation ("was this you?") instead of an analyst.
   CUSTOMER_CONFIRMED The customer confirmed the payment, so it is released. An analyst can still override.
                    "Not me" or no answer sends the case back to OPEN for an analyst ("not me" goes first).
+  AGENT_HELD       No analyst was available, so the agent paused the payment for at most HOLD_HOURS. It is
+                   never a final block and never a fraud finding. An analyst releases or confirms it.
+  HOLD_EXPIRED     A hold ran out with no analyst decision: the payment was cancelled and the money never
+                   left the payer's account. An analyst can still record the outcome.
+
+Analyst-away mode (record_away_decision): when no analyst is on duty, or a case has waited longer than
+WAIT_LIMIT_MINUTES, the agent acts, within limits that can only make it more careful than an analyst:
+  * APPROVE only up to AWAY_APPROVE_MAX_DZD; a larger payment is held instead.
+  * BLOCK becomes a temporary hold (AGENT_HELD), never a final block.
+  * REVIEW goes to the customer ("was this you?") when the model said REVIEW, otherwise it is held.
+Every away decision is marked for re-check: an analyst agrees with it or overrides it on the next shift.
 
 Persistence: the Streamlit app keeps these objects in st.session_state. That state lasts only
 while the browser session runs. It is NOT permanent storage; the UI says so.
 """
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 OPEN = "OPEN"
 ESCALATED = "ESCALATED"
@@ -36,6 +47,8 @@ AGENT_APPROVED = "AGENT_APPROVED"
 AGENT_BLOCKED = "AGENT_BLOCKED"
 AWAITING_CUSTOMER = "AWAITING_CUSTOMER"
 CUSTOMER_CONFIRMED = "CUSTOMER_CONFIRMED"
+AGENT_HELD = "AGENT_HELD"
+HOLD_EXPIRED = "HOLD_EXPIRED"
 
 STATUS_LABELS = {
     OPEN: "Awaiting Initial Review",
@@ -46,12 +59,14 @@ STATUS_LABELS = {
     AGENT_BLOCKED: "Blocked by agent (hold)",
     AWAITING_CUSTOMER: "Waiting for the customer",
     CUSTOMER_CONFIRMED: "Released: customer confirmed",
+    AGENT_HELD: "Held by agent (no analyst available)",
+    HOLD_EXPIRED: "Cancelled: hold expired",
 }
 # Analyst Dispositions are the only way to leave OPEN or ESCALATED.
 ANALYST_ACTIONS = (CONFIRMED_FRAUD, LEGITIMATE, ESCALATED)
 FINAL_STATUSES = frozenset({CONFIRMED_FRAUD, LEGITIMATE})
 QUEUE_STATUSES = frozenset({OPEN, ESCALATED})
-AGENT_STATUSES = frozenset({AGENT_APPROVED, AGENT_BLOCKED})
+AGENT_STATUSES = frozenset({AGENT_APPROVED, AGENT_BLOCKED, AGENT_HELD, HOLD_EXPIRED})
 AGENT_MODES = ("human", "agent")  # human: agent recommends only; agent: agent's APPROVE/BLOCK is applied
 AGENT_DECISIONS = ("APPROVE", "REVIEW", "BLOCK")
 CUSTOMER_STATUSES = frozenset({AWAITING_CUSTOMER, CUSTOMER_CONFIRMED})
@@ -71,9 +86,18 @@ TRANSITIONS = {
     # An analyst can act at any time, also while the customer has not answered or after a confirmation.
     AWAITING_CUSTOMER: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
     CUSTOMER_CONFIRMED: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
+    AGENT_HELD: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
+    HOLD_EXPIRED: frozenset({CONFIRMED_FRAUD, LEGITIMATE, ESCALATED}),
 }
 # What the agent itself may do in agent-in-control mode: only act on a case no human has touched yet.
 AGENT_TRANSITIONS = {OPEN: {"APPROVE": AGENT_APPROVED, "BLOCK": AGENT_BLOCKED}}
+
+# Analyst-away limits. ASSUMPTION: illustrative values for the prototype; a bank sets its own.
+AWAY_APPROVE_MAX_DZD = 50_000   # the agent alone releases a payment up to this amount
+HOLD_HOURS = 4                  # a hold lasts at most this long; then the payment is cancelled, not sent
+WAIT_LIMIT_MINUTES = 10         # a case unanswered this long counts as "no analyst available"
+AWAY_ACTIONS = ("approved", "held", "held_over_limit", "asked_customer", "left_for_analyst")
+RECHECK_STATES = ("pending", "agreed", "overridden")
 
 REF_PATTERN = re.compile(r"^TX-[0-9A-F]{10}$")
 MAX_REASON_CHARS = 500
@@ -225,6 +249,9 @@ def apply_disposition(store, ref, action, reason=""):
     case["status"] = action
     case["status_utc"] = ts
     case["reason"] = reason
+    away = case.get("away")
+    if away and away["recheck"] == "pending":
+        away["recheck"] = recheck_result(away["action"], action)
     event = "ESCALATED" if action == ESCALATED else "DISPOSITION"
     store["audit"].append(audit_entry(case, event=event, ts=ts, from_status=current,
                                       to_status=action, reason=reason))
@@ -383,3 +410,118 @@ def read_decision_log(path=None, limit=500):
     with open(path, "r", encoding="utf-8") as f:
         lines = f.readlines()
     return [json.loads(line) for line in lines[-limit:] if line.strip()]
+
+
+# ---------------------------------------------------------------- analyst-away mode
+
+def _parse_iso(ts):
+    return datetime.fromisoformat(ts) if ts else None
+
+
+def recheck_result(away_action, analyst_action):
+    """Did the analyst's later outcome agree with what the agent did while no analyst was available?
+
+    The agent released the payment: agreed only if the analyst finds it legitimate.
+    The agent held it or asked the customer: agreed if the analyst confirms fraud or escalates (caution was
+    justified), overridden if the analyst finds it legitimate (the hold was a false alarm).
+    """
+    if away_action == "approved":
+        return "agreed" if analyst_action == LEGITIMATE else "overridden"
+    return "overridden" if analyst_action == LEGITIMATE else "agreed"
+
+
+def is_unattended(case, on_duty, now=None, wait_limit_minutes=WAIT_LIMIT_MINUTES):
+    """True when no analyst can be counted on for this case: nobody is on duty, or it has waited too long."""
+    if not on_duty:
+        return True
+    now = now or datetime.now(timezone.utc)
+    created = _parse_iso(case["created_utc"])
+    return (now - created).total_seconds() > wait_limit_minutes * 60
+
+
+def record_away_decision(store, ref, decision, rationale, source, now=None,
+                         approve_max=AWAY_APPROVE_MAX_DZD, hold_hours=HOLD_HOURS):
+    """Apply the agent's decision on an OPEN case while no analyst is available, within the away limits.
+
+    Returns the case. Its "away" record says what was done and when a hold ends; "recheck" starts as
+    "pending" so an analyst looks at it on the next shift. A case whose customer said "not me" is left for an
+    analyst. Raises InvalidAction for an unknown decision and InvalidTransition when the case is not OPEN.
+    """
+    case = get_case(store, ref)
+    if decision not in AGENT_DECISIONS:
+        raise InvalidAction(f"Unknown agent decision: {decision!r}.")
+    if case["status"] != OPEN:
+        raise InvalidTransition(f"Case {case['ref']} is not waiting for a first decision.")
+    now = now or datetime.now(timezone.utc)
+    ts = now.replace(microsecond=0).isoformat()
+    amount = float(case["transaction"].get("amount", 0.0))
+    denied = (case.get("customer") or {}).get("answer") == "denied"
+    hold_until = None
+    if denied:
+        action, target = "left_for_analyst", OPEN
+    elif decision == "APPROVE" and case["decision"] != "BLOCK" and amount <= approve_max:
+        action, target = "approved", AGENT_APPROVED
+    elif decision == "REVIEW" and case["decision"] == "REVIEW" and not case.get("customer"):
+        action, target = "asked_customer", OPEN  # ask_customer below moves it to AWAITING_CUSTOMER
+    else:
+        action = "held_over_limit" if decision == "APPROVE" else "held"
+        target = AGENT_HELD
+        hold_until = (now + timedelta(hours=hold_hours)).replace(microsecond=0).isoformat()
+    current = case["status"]
+    case["agent"] = {"decision": decision, "rationale": list(rationale), "source": source, "mode": "away",
+                     "applied": target != OPEN, "timestamp_utc": ts}
+    case["away"] = {"action": action, "decided_utc": ts, "hold_until_utc": hold_until,
+                    "recheck": "pending" if action != "left_for_analyst" else "agreed"}
+    if target != current:
+        case["status"], case["status_utc"] = target, ts
+    store["audit"].append(audit_entry(case, event="AGENT_AWAY_DECISION", ts=ts, from_status=current,
+                                      to_status=case["status"],
+                                      reason=f"agent {decision} ({source}, no analyst available): {action}"))
+    if action == "asked_customer":
+        ask_customer(store, ref)
+    return case
+
+
+def expire_holds(store, now=None):
+    """Cancel every hold that ran out with no analyst decision. Returns the cases that expired."""
+    now = now or datetime.now(timezone.utc)
+    expired = []
+    for case in store["cases"].values():
+        away = case.get("away") or {}
+        if case["status"] == AGENT_HELD and away.get("hold_until_utc") and _parse_iso(away["hold_until_utc"]) <= now:
+            ts = now.replace(microsecond=0).isoformat()
+            case["status"], case["status_utc"] = HOLD_EXPIRED, ts
+            store["audit"].append(audit_entry(case, event="HOLD_EXPIRED", ts=ts, from_status=AGENT_HELD,
+                                              to_status=HOLD_EXPIRED, reason="hold ended: payment cancelled"))
+            expired.append(case)
+    return expired
+
+
+def recheck_pending(store):
+    """Cases the agent handled while no analyst was available that no analyst has looked at yet, oldest first."""
+    items = [c for c in store["cases"].values() if (c.get("away") or {}).get("recheck") == "pending"]
+    return sorted(items, key=lambda c: c["away"]["decided_utc"])
+
+
+def agree_with_agent(store, ref, reason=""):
+    """An analyst confirms the agent's away decision was right. The case status does not change."""
+    case = get_case(store, ref)
+    reason = validate_reason(reason)
+    away = case.get("away")
+    if not away or away["recheck"] != "pending":
+        raise InvalidTransition(f"Case {case['ref']} has no agent decision to re-check.")
+    away["recheck"] = "agreed"
+    store["audit"].append(audit_entry(case, event="AWAY_RECHECK_AGREED", from_status=case["status"],
+                                      to_status=case["status"], reason=reason or "analyst agreed with the agent"))
+    return case
+
+
+def away_stats(store):
+    """How the agent's away decisions fared at re-check: counts of pending, agreed and overridden."""
+    counts = {state: 0 for state in RECHECK_STATES}
+    for c in store["cases"].values():
+        away = c.get("away")
+        if away and away["action"] != "left_for_analyst":
+            counts[away["recheck"]] += 1
+    counts["total"] = sum(counts[s] for s in RECHECK_STATES)
+    return counts

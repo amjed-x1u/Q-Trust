@@ -133,6 +133,22 @@ The first start creates `.venv` and installs `requirements.txt`. Pages:
 The sidebar has a **presentation mode** (larger numbers, fewer technical panels) and an explanation language
 (English, French, Arabic). The language changes text only, never the decision.
 
+### When no analyst is available
+
+The **Analyst review queue** has an "An analyst is on duty" switch. When nobody is on duty (or a case has
+waited more than 10 minutes), the decision agent acts so instant payments are not left waiting, but only within
+limits that keep a person in charge:
+
+- it releases a payment alone only up to 50,000 DZD;
+- a BLOCK becomes a **hold** of at most 4 hours, never a final block; if no analyst decides in time, the payment
+  is cancelled and the money stays with the payer;
+- a REVIEW goes to the customer ("was this you?"), and a customer's "not me" always waits for an analyst;
+- every action is marked for **re-check**: the next analyst agrees or records a different outcome, and the page
+  counts how often analysts agreed.
+
+The bank can turn the agent off with "Let the agent act when no analyst is available"; cases then wait.
+The limits are illustrative assumptions (`qtrust/workflow.py`), to be set by the bank.
+
 ### Sign-in
 
 The web app opens on a sign-in screen. There are two kinds of account:
