@@ -1,4 +1,4 @@
-"""Q-TRUST risk engine: QR-Sim XGBoost model, two-threshold decision, plain-language reasons.
+"""TQ2 risk engine: QR-Sim XGBoost model, two-threshold decision, plain-language reasons.
 
 One engine serves the API, the QR payment layer and the Streamlit pages.
 
@@ -65,7 +65,7 @@ def _wilaya(value, name):
 
 
 class QRSimEngine:
-    name = "Q-TRUST QR-Sim XGBoost"
+    name = "TQ2 QR-Sim XGBoost"
     engine = "qrsim"
 
     def __init__(self, model_path=None, meta_path=None, history=None):

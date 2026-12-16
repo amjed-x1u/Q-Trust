@@ -5,7 +5,7 @@ check (see the customer page), but the shop is best placed to notice first: it k
 The merchant scans or photographs the sticker on display; the app runs the same integrity checks a payer's
 app runs and answers in shop words:
 
-    readable   the code is a Q-TRUST sticker the app can read
+    readable   the code is a TQ2 sticker the app can read
     genuine    signed with a key registered to a merchant, and the signature is valid (nothing was edited)
     yours      it is YOUR merchant identifier, not another shop's genuine sticker
     pays_you   the money goes to the account registered for your shop

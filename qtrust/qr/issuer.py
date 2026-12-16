@@ -1,4 +1,4 @@
-"""Issue signed Q-TRUST QR payloads for registered demonstration merchants.
+"""Issue signed TQ2 QR payloads for registered demonstration merchants.
 
 Issuing is a demonstration of the merchant side: the merchant's registered demonstration key signs
 the payload. In production the signing key would never leave the merchant's own system.

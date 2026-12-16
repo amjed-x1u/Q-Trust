@@ -142,7 +142,7 @@ class AccountStore:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m qtrust.accounts",
-                                     description="Create Q-TRUST sign-in accounts (the password is typed, never shown).")
+                                     description="Create TQ2 sign-in accounts (the password is typed, never shown).")
     parser.add_argument("command", choices=["add-admin", "add-customer"])
     parser.add_argument("username")
     parser.add_argument("--db", help="accounts file (default: QTRUST_ACCOUNTS_PATH or data/accounts.sqlite)")

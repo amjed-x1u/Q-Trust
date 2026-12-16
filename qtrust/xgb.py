@@ -77,7 +77,11 @@ class XGBTreeModel:
                 _node_means(t),
             ))
 
-        self.name = self.meta.get("model", "Q-TRUST XGBoost")
+        # The model files predate the rename to TQ2 and are not edited: show the new name in their text fields.
+        for key in ("model", "data_status"):
+            if isinstance(self.meta.get(key), str):
+                self.meta[key] = self.meta[key].replace("Q-TRUST", "TQ2")
+        self.name = self.meta.get("model", "TQ2 XGBoost")
 
     def margin(self, x):
         """x: list of feature values in self.feature_names order (float32-rounded inside)."""

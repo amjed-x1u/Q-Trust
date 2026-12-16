@@ -1,4 +1,4 @@
-"""Q-TRUST core package: QR-Sim risk engine, QR payment integrity layer, analyst workflow.
+"""TQ2 core package: QR-Sim risk engine, QR payment integrity layer, analyst workflow.
 
 Modules
     qtrust.config     paths and constants

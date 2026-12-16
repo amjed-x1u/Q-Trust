@@ -1,4 +1,4 @@
-"""Ed25519 signing and verification for Q-TRUST QR payloads (cryptography library).
+"""Ed25519 signing and verification for TQ2 QR payloads (cryptography library).
 
 Key management in this prototype (see docs/SECURITY_LIMITATIONS.md)
   * Keys are DEMONSTRATION TEST KEYS generated on the local machine on first use.

@@ -94,7 +94,7 @@ def _transaction(amount, payload, integrity, payer_context, merchant, now_s):
         # the registry's merchant flag is earned only when the QR verifies: a forged QR cannot lower its risk
         "receiver_registered_merchant": integrity["level"] == "VERIFIED",
         "receiver_account_age_days": float(meta.get("account_age_days", DEFAULT_RECEIVER_ACCOUNT_AGE_DAYS)),
-        "qr_signed": True,  # every Q-TRUST payload is merchant-signed
+        "qr_signed": True,  # every TQ2 payload is merchant-signed
         "qr_signature_valid": _check_passed(integrity, "signature"),
         "qr_label_match": _check_passed(integrity, "merchant_name_match"),
     }, None
@@ -149,7 +149,7 @@ def assess_qr(engine, registry, *, text=None, image_bytes=None, payer_context=No
     risk_note = None
     payload = _parse_for_transaction(text, now_s)
     if payload is None:
-        risk_note = "Not run: the QR is not a valid Q-TRUST payload, so no transaction can be extracted."
+        risk_note = "Not run: the QR is not a valid TQ2 payload, so no transaction can be extracted."
     else:
         if qr_type == "static":
             tx_amount = typed_amount

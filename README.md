@@ -1,6 +1,6 @@
-# Q-TRUST: instant QR payment risk for Algeria
+# TQ2: instant QR payment risk for Algeria
 
-**Q-TRUST** decides, in a few milliseconds, whether an instant QR payment should be **approved**, sent to a
+**TQ2** decides, in a few milliseconds, whether an instant QR payment should be **approved**, sent to a
 **review** queue, or **blocked** until an analyst checks it. For every payment it shows the signals behind the
 decision in plain language, and it records what the analyst decided.
 
@@ -151,7 +151,7 @@ payment facts are sent to xAI.
 
 ### Security center
 
-The **Security center** page (Bank admin) is one checklist of what protects Q-Trust and what still uses demo
+The **Security center** page (Bank admin) is one checklist of what protects TQ2 and what still uses demo
 settings. It changes nothing; it only reads settings and files.
 
 - **Tamper-evident decision log.** Every line carries `chain_prev` and `chain`, an HMAC-SHA256 of the line and

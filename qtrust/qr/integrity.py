@@ -8,7 +8,7 @@ Output levels (used by qr_decision.py)
     VERIFIED    every check passed
     EXPIRED     integrity passed, but the payload's validity window has ended
     INCOMPLETE  integrity passed, but the payment details are missing (static sticker: amount or reference)
-    UNVERIFIED  the QR could not be read as a valid Q-TRUST payload (format problem)
+    UNVERIFIED  the QR could not be read as a valid TQ2 payload (format problem)
     CRITICAL    a merchant, recipient, key, signature, payee or reference check failed
 
 A VERIFIED result means: the payload is signed by a registered, active demonstration key, matches

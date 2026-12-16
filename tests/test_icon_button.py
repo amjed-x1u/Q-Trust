@@ -97,7 +97,7 @@ def test_by_default_the_app_opens_without_a_sign_in_screen():
     at.run()
     assert not at.exception
     assert [w.value for w in at.warning] == []
-    assert not any("Sign in to Q-TRUST" in title.value for title in at.title)
+    assert not any("Sign in to TQ2" in title.value for title in at.title)
     assert at.session_state["view_mode"] == "user"
     assert [b.key for b in at.button_group if b.key == "view_mode"] == ["view_mode"]  # anyone can switch views
 
@@ -109,4 +109,4 @@ def test_with_sign_in_on_a_signed_out_visitor_sees_only_the_sign_in_screen(monke
     assert not at.exception
     assert [w.value for w in at.warning] == []
     assert "account" not in at.session_state
-    assert any("Sign in to Q-TRUST" in title.value for title in at.title)
+    assert any("Sign in to TQ2" in title.value for title in at.title)

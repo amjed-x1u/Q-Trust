@@ -1,5 +1,5 @@
 @echo off
-REM Q-TRUST Flask API only (optional). Same engine as the Streamlit platform.
+REM TQ2 Flask API only (optional). Same engine as the Streamlit platform.
 REM Uses the same .venv as run_streamlit.bat. Local address only; debug mode is off.
 setlocal
 cd /d "%~dp0"

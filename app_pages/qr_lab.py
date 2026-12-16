@@ -91,7 +91,7 @@ tab_gen, tab_check, tab_attack = st.tabs(["1 · Generate a test QR", "2 · Uploa
                                           "3 · Attack simulations"])
 
 with tab_gen:
-    st.caption("Creates a signed Q-TRUST QR for a fictional active merchant. Use it to test the pipeline. "
+    st.caption("Creates a signed TQ2 QR for a fictional active merchant. Use it to test the pipeline. "
                "A dynamic QR carries the amount and a single-use reference. A static sticker carries neither: "
                "the payer types the amount and the app sends a payment reference.")
     with st.form("gen_form"):

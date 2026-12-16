@@ -74,7 +74,7 @@ def decode_static_text(text):
     if len(text) > MAX_TEXT_CHARS:
         raise QRError("MALFORMED", f"The QR text is longer than {MAX_TEXT_CHARS} characters.")
     if not text.startswith(STATIC_PREFIX):
-        raise QRError("MALFORMED", "Not a Q-TRUST static sticker (missing the 'QTRUST1-S' prefix).")
+        raise QRError("MALFORMED", "Not a TQ2 static sticker (missing the 'QTRUST1-S' prefix).")
     encoded = text[len(STATIC_PREFIX):]
     if not encoded or not _B64URL.match(encoded):
         raise QRError("MALFORMED", "The payload is not valid base64url text.")

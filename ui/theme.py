@@ -1,4 +1,4 @@
-"""Q-TRUST design tokens and the light theme (white surfaces, red primary actions).
+"""TQ2 design tokens and the light theme (white surfaces, red primary actions).
 
 One source of truth for colours, radii, spacing and type. ui.common.theme_css() and DECISION_COLORS read
 from here, and .streamlit/config.toml mirrors the base colours. Change a value here, not on a page.

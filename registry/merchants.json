@@ -1,6 +1,6 @@
 {
   "registry_version": 1,
-  "notice": "FICTIONAL demonstration merchants for the Q-TRUST prototype. They are not real registered businesses and their account identifiers are not real bank accounts. Public keys are provisioned locally on first use; private keys are never stored in this file or in the release package.",
+  "notice": "FICTIONAL demonstration merchants for the TQ2 prototype. They are not real registered businesses and their account identifiers are not real bank accounts. Public keys are provisioned locally on first use; private keys are never stored in this file or in the release package.",
   "merchants": [
     {
       "merchant_id": "MER-DZ-0001",

@@ -55,7 +55,7 @@ Body to be signed:
 
 | Code | Meaning |
 |---|---|
-| `MALFORMED` | Not a Q-TRUST payload, not base64url, not JSON, duplicate keys, or not an object |
+| `MALFORMED` | Not a TQ2 payload, not base64url, not JSON, duplicate keys, or not an object |
 | `UNSUPPORTED_VERSION` | Prefix or `v` is not supported |
 | `MISSING_FIELD` | A required field is absent (the field names are listed) |
 | `INVALID_FIELD` | Unexpected field, wrong type, out-of-range or malformed value |

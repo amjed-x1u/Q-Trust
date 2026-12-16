@@ -1,4 +1,4 @@
-"""QR endpoints for the Q-TRUST API (Flask blueprint, mounted under /api/qr).
+"""QR endpoints for the TQ2 API (Flask blueprint, mounted under /api/qr).
 
 Every endpoint returns JSON. Private keys are never returned. Input problems return 400 (or 413/422 for
 images), with a stable "code" field. Assessments of a bad QR return 200 with the integrity result,
@@ -122,7 +122,7 @@ def generate():
         return _err(e.code, e.message, status)
     png = generate_png(text)
     return jsonify(qr_text=text, png_base64=base64.b64encode(png).decode("ascii"),
-                   payload=public_view(payload), note="Test QR for the Q-TRUST prototype. Fictional merchant.")
+                   payload=public_view(payload), note="Test QR for the TQ2 prototype. Fictional merchant.")
 
 
 @bp.post("/decode")

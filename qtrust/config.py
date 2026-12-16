@@ -6,6 +6,13 @@ import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# Product name and release. The Python package and the QTRUST_* settings keep their old names, so existing
+# deployments, imports and the signed QR format ("QTRUST1") keep working.
+APP_NAME = "TQ2"
+APP_VERSION = "2.0.0"
+LOGO_PATH = os.path.join(ROOT, "ui", "assets", "tq2_logo.png")  # wide mark for the sidebar
+ICON_PATH = os.path.join(ROOT, "ui", "assets", "tq2_icon.png")  # square mark for the browser tab
+
 MODEL_DIR = os.path.join(ROOT, "model")
 MODEL_PATH = os.path.join(MODEL_DIR, "qrsim_xgb.json")
 META_PATH = os.path.join(MODEL_DIR, "qrsim_xgb_meta.json")

@@ -1,4 +1,4 @@
-# Q-TRUST: notes for Claude Code
+# TQ2: notes for Claude Code
 
 Hackathon prototype (Algeria, FinTech): pre-transaction fraud-risk scoring for QR payments.
 The owner writes in Arabic; answer in Arabic. Code, docs and user-facing files stay English

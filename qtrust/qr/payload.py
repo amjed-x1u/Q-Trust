@@ -1,4 +1,4 @@
-"""Q-TRUST QR payload schema, strict parsing and canonical serialization (prototype format).
+"""TQ2 QR payload schema, strict parsing and canonical serialization (prototype format).
 
 This is the prototype's OWN documented format ("QTRUST1"). It is not an official Algerian banking,
 EMVCo or national QR standard, and it is not a payment instrument.
@@ -94,7 +94,7 @@ def decode_text(text):
     if len(text) > MAX_TEXT_CHARS:
         raise QRError("MALFORMED", f"The QR text is longer than {MAX_TEXT_CHARS} characters.")
     if not text.startswith("QTRUST"):
-        raise QRError("MALFORMED", "The QR text is not a Q-TRUST payload (missing the 'QTRUST' prefix).")
+        raise QRError("MALFORMED", "The QR text is not a TQ2 payload (missing the 'QTRUST' prefix).")
     if not text.startswith(PREFIX):
         head = text.split(":", 1)[0]
         raise QRError("UNSUPPORTED_VERSION",

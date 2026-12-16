@@ -1,4 +1,4 @@
-"""Security center: one checklist of what protects Q-Trust, and a tamper check of the decision log."""
+"""Security center: one checklist of what protects TQ2, and a tamper check of the decision log."""
 import streamlit as st
 
 from qtrust import audit, security

@@ -1,4 +1,4 @@
-# Q-TRUST theme: light (white) interface. Colours mirror ui/theme.py TOKENS.
+# TQ2 theme: light (white) interface. Colours mirror ui/theme.py TOKENS.
 [server]
 headless = true
 runOnSave = true

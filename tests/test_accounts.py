@@ -134,7 +134,7 @@ def test_sign_out_returns_to_the_sign_in_screen(signin_on):
     at.button(key="signout").click().run()
     assert not at.exception
     assert "account" not in at.session_state
-    assert any("Sign in to Q-TRUST" in title.value for title in at.title)
+    assert any("Sign in to TQ2" in title.value for title in at.title)
 
 
 def test_create_account_then_sign_in_from_the_screen(signin_on, tmp_path, monkeypatch):

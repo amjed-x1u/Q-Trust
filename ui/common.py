@@ -28,7 +28,7 @@ DECISION_COLORS = dict(_theme.DECISION_COLORS)  # design tokens in ui/theme.py
 LANG_OPTIONS = {"en": "English", "fr": "Français", "ar": "Arabic"}
 
 
-@st.cache_resource(show_spinner="Loading the Q-TRUST risk model …")
+@st.cache_resource(show_spinner="Loading the TQ2 risk model …")
 def get_engine():
     """One risk engine per server process, sharing one payment history."""
     from qtrust.engine import QRSimEngine

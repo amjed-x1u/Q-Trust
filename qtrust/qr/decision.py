@@ -78,7 +78,7 @@ def combine(qr_level, qr_failures, risk, qr_message=None):
     elif action == "REVIEW":
         rule = "REVIEW: the risk model's score is between the review and block thresholds."
     elif action == "VERIFY":
-        rule = ("VERIFY: the QR could not be verified as a valid Q-TRUST payload, it has expired, "
+        rule = ("VERIFY: the QR could not be verified as a valid TQ2 payload, it has expired, "
                 "or the payment details are incomplete.")
     else:
         rule = "APPROVE: all QR integrity checks passed and the risk model's score is below the review threshold."

@@ -1,5 +1,5 @@
 @echo off
-REM Q-TRUST presentation platform (Streamlit).
+REM TQ2 presentation platform (Streamlit).
 REM Double-click this file. It creates .venv on first run, installs requirements, then starts the app.
 REM Open the URL printed below in your browser. Press Ctrl+C in this window to stop.
 setlocal
@@ -29,7 +29,7 @@ if errorlevel 1 (
   echo [2/3] Requirements already installed.
 )
 
-echo [3/3] Starting Q-TRUST presentation platform.
+echo [3/3] Starting TQ2 presentation platform.
 echo.
 echo   Local URL:  http://127.0.0.1:8501
 echo   Press Ctrl+C to stop.

@@ -1,4 +1,4 @@
-# Q-TRUST business plan
+# TQ2 business plan
 
 **Status: draft for discussion.** This plan is a prototype's business case. Every number that is not a
 measurement from this project or a cited public source is labelled **ASSUMPTION** and must be replaced with
@@ -24,11 +24,11 @@ Public figures for context (see `MARKET_SOURCES.md`, checked against the article
   (a DGSN communiqué, reported by two outlets).
 
 Growing volume plus a growing fraud network is the reason a banking team would pay attention. The figures
-show the market is big and fraud is real; they do not show what Q-TRUST would save.
+show the market is big and fraud is real; they do not show what TQ2 would save.
 
 ## 2. What exists today
 
-Q-TRUST is a working prototype, not a product. What it does and does not do:
+TQ2 is a working prototype, not a product. What it does and does not do:
 
 | Area | Status |
 |---|---|
@@ -46,7 +46,7 @@ generator's patterns. They do not prove real-world performance.
 
 ## 3. Who pays, and why
 
-Q-TRUST's buyers are the institutions that carry the fraud loss or the cost of handling it.
+TQ2's buyers are the institutions that carry the fraud loss or the cost of handling it.
 
 | Customer | Pain | What they would buy |
 |---|---|---|
@@ -58,7 +58,7 @@ Q-TRUST's buyers are the institutions that carry the fraud loss or the cost of h
 Consumers are users, not the buyer. They are the reason the product must feel simple.
 
 **Beachhead:** one mid-sized bank or one payment provider with a real QR volume, piloting in shadow mode
-(Q-TRUST scores live payments but does not hold any) for three months, then a small number of live holds.
+(TQ2 scores live payments but does not hold any) for three months, then a small number of live holds.
 
 ## 4. Product and value
 
@@ -117,7 +117,7 @@ No total is given here, because each line depends on the pilot's scope and the b
 
 1. **Talk to 5 to 10 banks and payment providers** (in Algeria) about their QR fraud losses and what they measure
    today. Record their numbers. These become the first real inputs to this plan.
-2. **Shadow pilot** with one partner: Q-TRUST scores live payments, holds nothing, and reports what it would have
+2. **Shadow pilot** with one partner: TQ2 scores live payments, holds nothing, and reports what it would have
    held, measured against the partner's confirmed fraud cases.
 3. **Live holds for a small share of payments** only after the shadow results match the agreed targets and the
    partner's compliance team signs off.

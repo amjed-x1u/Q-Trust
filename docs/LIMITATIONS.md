@@ -1,6 +1,6 @@
 # Limitations
 
-Q-TRUST v1.3.0 is a research and student prototype. It must not be presented as production software, as
+TQ2 v1.3.0 is a research and student prototype. It must not be presented as production software, as
 regulatory compliance, or as validated fraud prevention.
 
 ## Not claimed

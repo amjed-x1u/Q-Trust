@@ -1,4 +1,4 @@
-"""Controlled attack simulations on Q-TRUST QR payloads (research prototype, fictional merchants only).
+"""Controlled attack simulations on TQ2 QR payloads (research prototype, fictional merchants only).
 
 Each scenario starts from a REAL payload signed by a registered demonstration key, then changes it
 the way an attacker might (for example by editing the recipient after signing). The modified QR text is

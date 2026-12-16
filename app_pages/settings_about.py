@@ -8,7 +8,7 @@ init_state()
 engine = get_engine()
 st.title(t("ab.title"))
 st.markdown(f"""
-**Q-TRUST** — {t('ab.intro')}
+**TQ2** — {t('ab.intro')}
 
 - **{t('ab.model')}:** {engine.name} v{engine.version}. {t('ab.model_text', n=len(engine.info()['features']))}
 - **{t('ab.thresholds')}:** APPROVE {t('asm.below')} {engine.policy.review_from:.4f}; REVIEW {t('asm.to')} {engine.policy.block_from:.4f}; BLOCK {t('asm.from')} {engine.policy.block_from:.4f}. {t('ab.thresholds_text')}

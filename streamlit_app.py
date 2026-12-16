@@ -1,4 +1,4 @@
-"""Q-TRUST: instant QR payment risk for the bank, the customer and the analyst (Streamlit).
+"""TQ2: instant QR payment risk for the bank, the customer and the analyst (Streamlit).
 
 Start:  streamlit run streamlit_app.py     (or double-click run_streamlit.bat on Windows)
 
@@ -6,8 +6,6 @@ Scoring uses qtrust.engine.QRSimEngine, the same engine as the Flask API (app.py
 Pages live in app_pages/. Shared helpers live in ui/common.py. The workflow lives in qtrust/workflow.py.
 The model is trained on SYNTHETIC data. APPROVE, REVIEW and BLOCK are recommendations for an analyst.
 """
-import os
-
 import streamlit as st
 
 import qtrust.i18n as qtrust_i18n
@@ -15,10 +13,9 @@ from qtrust import config
 from ui.common import admin_css, customer_css, soft_css, direction_css, get_engine, init_state, initial_view, t, theme_css, ui_lang
 from ui import signin
 
-_LOGO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui", "assets", "qtrust_logo.svg")
-st.set_page_config(page_title="Q-TRUST · QR payment risk", page_icon=_LOGO,
+st.set_page_config(page_title=f"{config.APP_NAME} · QR payment risk", page_icon=config.ICON_PATH,
                    layout="wide", initial_sidebar_state="auto")
-st.logo(_LOGO, size="large")
+st.logo(config.LOGO_PATH, size="large")
 init_state()
 
 # Metric values wrap instead of being cut off with an ellipsis.
@@ -119,7 +116,8 @@ elif "view_mode" not in st.session_state:
     st.session_state["view_mode"] = "user" if _asked == "admin" else "admin"
 
 with st.sidebar:
-    st.markdown("### Q-TRUST")
+    st.markdown(f"### {config.APP_NAME}")
+    st.caption(f"v{config.APP_VERSION}")
     st.caption(t("shell.brand_sub"))
     if _role == "admin":
         _view = st.segmented_control(
@@ -151,7 +149,7 @@ except Exception:  # the status shows the real state; it never claims the model 
 
 _crumb, _status, _lang = st.columns([5, 2, 2], vertical_alignment="center")
 with _crumb:
-    st.markdown(f"**Q-TRUST** / {nav.title}")
+    st.markdown(f"**TQ2** / {nav.title}")
 with _status:
     _dot = ":green[●]" if _status_ok else ":red[●]"
     st.markdown(f"{_dot} {t('shell.system')}: {_status_text}")

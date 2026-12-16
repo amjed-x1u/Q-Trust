@@ -1,4 +1,4 @@
-"""Q-TRUST web server: the risk API and the QR payment API on one address (Flask).
+"""TQ2 web server: the risk API and the QR payment API on one address (Flask).
 
 Run (local only):   python app.py          (binds 127.0.0.1:5000, debug off)
 Run (recommended):  waitress-serve --host=127.0.0.1 --port=5000 app:app
@@ -37,7 +37,7 @@ app.register_blueprint(qr_bp)
 def index():
     """Short description of the service. The web interface is the Streamlit app (run_streamlit.bat)."""
     return jsonify({
-        "service": "Q-TRUST instant QR payment risk (prototype, synthetic training data)",
+        "service": "TQ2 instant QR payment risk (prototype, synthetic training data)",
         "web_interface": "run_streamlit.bat (Streamlit app on port 8501)",
         "endpoints": ["/api/health", "/api/model-info", "/api/assess", "/api/commit",
                       "/api/qr/generate", "/api/qr/verify", "/api/qr/assess", "/api/qr/scenarios"],
