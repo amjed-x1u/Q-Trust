@@ -180,7 +180,7 @@ case = st.session_state.get("cust_case")
 if case:
     summary = customer_summary(case["result"], registry, case["expected"], lang, amount=case["amount"])
     confirmed = case["stage"] == "confirmed"
-    with st.container(border=True):
+    with st.container(border=True, key="cust_pay_card"):
         st.subheader(t("cust.confirm_title"))
         st.caption(t("cust.paying_to"))
         st.markdown(f"### {summary['merchant_name']}")

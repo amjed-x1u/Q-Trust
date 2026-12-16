@@ -10,7 +10,7 @@ import streamlit as st
 
 import qtrust.i18n as qtrust_i18n
 from qtrust import config
-from ui.common import admin_css, direction_css, get_engine, init_state, initial_view, t, theme_css, ui_lang
+from ui.common import admin_css, customer_css, direction_css, get_engine, init_state, initial_view, t, theme_css, ui_lang
 from ui import signin
 
 st.set_page_config(page_title="Q-TRUST · QR payment risk", page_icon=":material/shield:",
@@ -122,8 +122,8 @@ with st.sidebar:
             st.rerun()
 
 nav = st.navigation(user_pages if _view == "user" else admin_pages)
-if _view == "admin":
-    st.markdown(admin_css(), unsafe_allow_html=True)  # glass panels and red glow, admin view only
+# Glass panels and red glow in both views (the reference picture); the customer view adds its payment card.
+st.markdown(admin_css() + (customer_css() if _view == "user" else ""), unsafe_allow_html=True)
 
 # Top bar: breadcrumb, system status from the real engine, and the language selector.
 try:

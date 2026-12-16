@@ -141,8 +141,13 @@ def icon_button(icon, *, key, help, disabled=False, on_click=None, args=None):
 
 
 def admin_css():
-    """Glass and red-glow styles for the Bank admin view. The values live in ui/theme.py."""
+    """Glass and red-glow styles for both views. The values live in ui/theme.py."""
     return _theme.admin_css()
+
+
+def customer_css():
+    """Customer-view extras (payment card, warning chips). The values live in ui/theme.py."""
+    return _theme.customer_css()
 
 
 def initial_view(url, admin_paths):

@@ -54,10 +54,18 @@ def test_admin_css_is_glass_with_red_glow():
     assert 'button[data-baseweb="tab"][aria-selected="true"]' in css
 
 
-def test_admin_styles_load_only_in_the_admin_view():
-    marker = 'button[data-baseweb="tab"][aria-selected="true"]'
-    assert marker in _app_css("admin")
-    assert marker not in _app_css("user")
+def test_glass_styles_load_in_both_views_and_customer_extras_only_for_customers():
+    glass = 'button[data-baseweb="tab"][aria-selected="true"]'
+    card = "div.st-key-cust_pay_card"
+    admin, user = _app_css("admin"), _app_css("user")
+    assert glass in admin and glass in user
+    assert card in user and card not in admin
+
+
+def test_customer_css_styles_the_card_and_chips():
+    css = theme.customer_css()
+    assert css.startswith("<style>") and css.rstrip().endswith("</style>")
+    assert "st-key-cust_pay_card" in css and 'button[data-variant="pills"][aria-pressed="true"]' in css
 
 
 def test_new_session_on_an_admin_address_starts_in_the_admin_view():

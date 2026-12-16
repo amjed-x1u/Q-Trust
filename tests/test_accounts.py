@@ -118,7 +118,7 @@ def test_customer_sees_only_customer_pages_even_if_asking_for_admin(signin_on):
     assert at.session_state["view_mode"] == "user"
     assert [b.key for b in at.button_group if b.key == "view_mode"] == []  # no view switch for customers
     assert "Signed in as amina (customer)" in _sidebar_text(at)
-    assert not any("admin_css" in m.value or 'tab"][aria-selected' in m.value for m in at.markdown)
+    assert any("st-key-cust_pay_card" in m.value for m in at.markdown)  # the customer view's styles
 
 
 def test_admin_starts_in_the_admin_view(signin_on):

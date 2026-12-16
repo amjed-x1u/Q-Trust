@@ -125,11 +125,11 @@ def theme_css():
 
 
 def admin_css():
-    """Bank admin view only: light glass surfaces with a soft red glow, after the reference picture.
+    """Light glass surfaces with a soft red glow, after the reference picture (both views).
 
     White stays the ground. Cards, metrics, inputs, tabs and expanders get a white-to-mist gradient, a hairline
-    border and a red halo under the bottom edge; buttons become pills. Loaded by streamlit_app.py only when the
-    sidebar View is "Bank admin", so the customer view keeps its plainer look."""
+    border and a red halo under the bottom edge; buttons become pills. Loaded by streamlit_app.py in both views;
+    customer_css() adds what only the customer pages have."""
     t = TOKENS
     glass = "linear-gradient(180deg, #FFFFFF 0%, #F6F8FB 100%)"
     halo = "0 10px 24px -14px rgba(220,38,38,0.45), 0 1px 0 rgba(255,255,255,0.9) inset"
@@ -176,4 +176,42 @@ def admin_css():
     [data-testid="stAlert"] {{ border-radius: 14px; box-shadow: 0 8px 20px -16px rgba(15,23,42,0.35); }}
     /* Data tables: rounded frame */
     [data-testid="stDataFrame"] {{ border-radius: 14px; overflow: hidden; box-shadow: {halo}; }}
+    </style>"""
+
+
+def customer_css():
+    """Customer view extras on top of admin_css(): the payment card, the warning-sign chips, the scam warning.
+
+    The payment card (container key "cust_pay_card") is the one place where money moves, so it gets the
+    strongest glass and a red line on top. Chips are glass pills; a ticked chip turns red, like the picture's
+    selected control. Colour never carries meaning alone: every chip and warning keeps its words."""
+    t = TOKENS
+    glass = "linear-gradient(180deg, #FFFFFF 0%, #F6F8FB 100%)"
+    halo_strong = "0 18px 40px -18px rgba(220,38,38,0.55), 0 1px 0 rgba(255,255,255,0.9) inset"
+    return f"""<style>
+    /* The payment card: strongest glass, red line on top */
+    div.st-key-cust_pay_card {{
+        background: {glass}; border: 1px solid {t['border']}; border-top: 4px solid {t['accent']};
+        border-radius: 22px; padding: 18px 20px 14px; box-shadow: {halo_strong};
+    }}
+    div.st-key-cust_pay_card h3 {{ letter-spacing: -0.01em; }}
+    /* Warning-sign chips (st.pills): glass pills, red when ticked */
+    button[data-variant="pills"] {{
+        background: {glass}; border: 1px solid {t['border']}; border-radius: 999px;
+        box-shadow: 0 6px 14px -12px rgba(220,38,38,0.45); transition: box-shadow 0.2s ease, border-color 0.2s;
+    }}
+    /* Long labels wrap instead of being cut: a payer must read the whole warning sign, also on a phone */
+    button[data-variant="pills"] {{ height: auto; max-width: 100%; padding-top: 6px; padding-bottom: 6px; }}
+    button[data-variant="pills"] * {{
+        white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+        text-align: start;
+    }}
+    button[data-variant="pills"]:hover {{ border-color: {t['accent']}; box-shadow: 0 0 0 3px {t['glow_soft']}; }}
+    button[data-variant="pills"][aria-pressed="true"] {{
+        background: rgba(220,38,38,0.08) !important; border-color: {t['accent']} !important;
+        color: {t['accent2']} !important;
+        box-shadow: 0 0 0 3px {t['glow_soft']}, 0 8px 18px -10px rgba(220,38,38,0.6) !important;
+    }}
+    /* Popovers (report a scam): glass panel */
+    [data-testid="stPopoverBody"] {{ border-radius: 16px; box-shadow: {halo_strong}; }}
     </style>"""
