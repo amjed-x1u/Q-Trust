@@ -227,3 +227,73 @@ def test_review_queue_human_mode_changes_nothing(risky_result):
     at.run()
     assert [e.value for e in at.exception] == []
     assert store["cases"][case["ref"]]["status"] == OPEN
+
+
+# ------------------------------------------------------------------ Grok engine (xAI): no network in tests
+
+FAKE_KEY = "test-not-a-real-key"
+
+
+def _grok_reply(content, finish="stop"):
+    return {"choices": [{"message": {"content": content}, "finish_reason": finish}]}
+
+
+def test_engine_can_be_grok(monkeypatch):
+    monkeypatch.setenv("QTRUST_AGENT_ENGINE", "Grok")
+    assert agent.engine_name() == "grok"
+    monkeypatch.setenv("QTRUST_AGENT_ENGINE", "something-else")
+    assert agent.engine_name() == "rules"
+
+
+def test_grok_decides_and_sends_only_facts(monkeypatch):
+    monkeypatch.setenv(agent.GROK_KEY_ENV, FAKE_KEY)
+    monkeypatch.delenv(agent.GROK_MODEL_ENV, raising=False)
+    seen = {}
+
+    def post(url, headers, body):
+        seen.update(url=url, headers=headers, body=body)
+        return _grok_reply(json.dumps({"decision": "REVIEW", "reasons": ["Mixed evidence."]}))
+
+    out = agent.decide(make_case("REVIEW", 0.1, RISKY_TX), engine="grok", post=post)
+    assert out["source"] == "grok" and out["decision"] == "REVIEW"
+    assert seen["url"] == "https://api.x.ai/v1/chat/completions"
+    assert seen["headers"]["Authorization"] == "Bearer " + FAKE_KEY
+    assert seen["body"]["model"] == agent.GROK_DEFAULT_MODEL
+    assert seen["body"]["response_format"]["type"] == "json_schema"
+    sent = json.dumps(seen["body"]["messages"])
+    for secret in ("P1", "MER-1", "dev-1", "payer_id", "receiver_id", "device_id"):
+        assert secret not in sent
+
+
+def test_grok_model_can_be_changed(monkeypatch):
+    monkeypatch.setenv(agent.GROK_MODEL_ENV, "grok-test")
+    assert agent.grok_model() == "grok-test"
+
+
+def test_grok_without_key_falls_back_to_rules(monkeypatch):
+    monkeypatch.delenv(agent.GROK_KEY_ENV, raising=False)
+    called = []
+    out = agent.decide(make_case("BLOCK", 0.99, RISKY_TX), engine="grok", post=lambda *a: called.append(a))
+    assert not called, "no request without a key"
+    assert out["decision"] == "BLOCK" and out["source"] == "rules (Grok unavailable: RuntimeError)"
+
+
+def test_grok_bad_answer_or_error_falls_back(monkeypatch):
+    monkeypatch.setenv(agent.GROK_KEY_ENV, FAKE_KEY)
+    for post in (lambda *a: _grok_reply('{"decision": "MAYBE", "reasons": ["x"]}'),
+                 lambda *a: _grok_reply("not json"),
+                 lambda *a: _grok_reply("{}", finish="length")):
+        out = agent.decide(make_case("REVIEW", 0.1, RISKY_TX), engine="grok", post=post)
+        assert out["source"].startswith("rules (Grok unavailable")
+
+    def boom(*a):
+        raise OSError("network down")
+    out = agent.decide(make_case("REVIEW", 0.1, RISKY_TX), engine="grok", post=boom)
+    assert out["source"] == "rules (Grok unavailable: OSError)"
+
+
+def test_guardrails_still_apply_to_grok(monkeypatch):
+    monkeypatch.setenv(agent.GROK_KEY_ENV, FAKE_KEY)
+    post = lambda *a: _grok_reply(json.dumps({"decision": "APPROVE", "reasons": ["Looks fine."]}))  # noqa: E731
+    out = agent.decide(make_case("BLOCK", 0.99, RISKY_TX), engine="grok", post=post)
+    assert out["decision"] == "REVIEW" and out["source"] == "grok"

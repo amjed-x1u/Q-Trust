@@ -1118,7 +1118,22 @@
     "ev.HISTORY_PURGED": "Old history deleted",
     "ev.CUSTOMER_ERASED": "Customer erased",
     "ev.COMMUNITY_REPORTS_CONFIRMED": "Customer reports confirmed",
-    "ev.COMMUNITY_REPORTS_DISMISSED": "Customer reports dismissed"
+    "ev.COMMUNITY_REPORTS_DISMISSED": "Customer reports dismissed",
+    "dash.attention": "Needs attention",
+    "dash.glance_queue": "Waiting for an analyst",
+    "dash.glance_queue_some": "Open or escalated cases in this session.",
+    "dash.glance_queue_none": "Nothing waiting in this session.",
+    "dash.glance_security": "Security checks passed",
+    "dash.glance_security_fail": "{n} failed: fix before any real use.",
+    "dash.glance_security_todo": "No failures. {n} to do before real use.",
+    "dash.glance_log": "Decision log",
+    "dash.glance_log_ok": "Not altered",
+    "dash.glance_log_bad": "Altered",
+    "dash.glance_log_note": "Every line is chained to the one before.",
+    "dash.session": "This session",
+    "dash.empty_title": "No payments assessed yet",
+    "dash.empty_body": "Charts and the activity table appear here after the first assessment in this session.",
+    "rq.engine_grok": "Agent engine: Grok (xAI). If Grok is unavailable, the built-in rules decide and the case says so."
   },
   "scam": {
     "self_name": "English",

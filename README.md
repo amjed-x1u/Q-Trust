@@ -135,6 +135,20 @@ The first start creates `.venv` and installs `requirements.txt`. Pages:
 The sidebar has a **presentation mode** (larger numbers, fewer technical panels) and an explanation language
 (English, French, Arabic). The language changes text only, never the decision.
 
+### Decision agent engines
+
+The analyst review queue's agent has three engines. All see only payment facts (no customer or merchant ids),
+all pass the same guardrails, and any failure falls back to the built-in rules, which the case then says.
+
+| Engine | How to turn it on |
+|---|---|
+| Built-in rules (default) | nothing to set; works offline |
+| Claude | `QTRUST_AGENT_ENGINE=claude`, and `ant auth login` or `ANTHROPIC_API_KEY` |
+| Grok (xAI) | `QTRUST_AGENT_ENGINE=grok` and `XAI_API_KEY`; optional `QTRUST_GROK_MODEL` (default `grok-4.7`) |
+
+Keys are read from the environment only. Never put a key in a file of this project or in git. With Grok, the
+payment facts are sent to xAI.
+
 ### Security center
 
 The **Security center** page (Bank admin) is one checklist of what protects Q-Trust and what still uses demo

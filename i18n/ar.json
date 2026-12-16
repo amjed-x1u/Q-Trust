@@ -1118,7 +1118,22 @@
     "ev.HISTORY_PURGED": "حُذف السجل القديم",
     "ev.CUSTOMER_ERASED": "مُحي عميل",
     "ev.COMMUNITY_REPORTS_CONFIRMED": "تأكيد بلاغات العملاء",
-    "ev.COMMUNITY_REPORTS_DISMISSED": "رفض بلاغات العملاء"
+    "ev.COMMUNITY_REPORTS_DISMISSED": "رفض بلاغات العملاء",
+    "dash.attention": "يحتاج إلى متابعة",
+    "dash.glance_queue": "في انتظار محلل",
+    "dash.glance_queue_some": "حالات مفتوحة أو مصعّدة في هذه الجلسة.",
+    "dash.glance_queue_none": "لا شيء في الانتظار في هذه الجلسة.",
+    "dash.glance_security": "فحوصات الأمان الناجحة",
+    "dash.glance_security_fail": "{n} فاشلة: يجب إصلاحها قبل أي استخدام حقيقي.",
+    "dash.glance_security_todo": "لا إخفاقات. {n} يجب إنجازها قبل الاستخدام الحقيقي.",
+    "dash.glance_log": "سجل القرارات",
+    "dash.glance_log_ok": "غير معدَّل",
+    "dash.glance_log_bad": "معدَّل",
+    "dash.glance_log_note": "كل سطر مرتبط بالسطر الذي قبله.",
+    "dash.session": "هذه الجلسة",
+    "dash.empty_title": "لم يتم تقييم أي دفعة بعد",
+    "dash.empty_body": "تظهر الرسوم البيانية وجدول النشاط هنا بعد أول تقييم في هذه الجلسة.",
+    "rq.engine_grok": "محرك الوكيل: Grok (xAI). إذا تعذّر الوصول إلى Grok، تقرر القواعد المدمجة ويُذكر ذلك في الحالة."
   },
   "scam": {
     "self_name": "العربية",

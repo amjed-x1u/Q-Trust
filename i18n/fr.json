@@ -1118,7 +1118,22 @@
     "ev.HISTORY_PURGED": "Ancien historique supprimé",
     "ev.CUSTOMER_ERASED": "Client effacé",
     "ev.COMMUNITY_REPORTS_CONFIRMED": "Signalements confirmés",
-    "ev.COMMUNITY_REPORTS_DISMISSED": "Signalements rejetés"
+    "ev.COMMUNITY_REPORTS_DISMISSED": "Signalements rejetés",
+    "dash.attention": "À traiter",
+    "dash.glance_queue": "En attente d'un analyste",
+    "dash.glance_queue_some": "Dossiers ouverts ou escaladés dans cette session.",
+    "dash.glance_queue_none": "Rien en attente dans cette session.",
+    "dash.glance_security": "Vérifications de sécurité réussies",
+    "dash.glance_security_fail": "{n} en échec : à corriger avant tout usage réel.",
+    "dash.glance_security_todo": "Aucun échec. {n} à faire avant un usage réel.",
+    "dash.glance_log": "Journal des décisions",
+    "dash.glance_log_ok": "Non modifié",
+    "dash.glance_log_bad": "Modifié",
+    "dash.glance_log_note": "Chaque ligne est chaînée à la précédente.",
+    "dash.session": "Cette session",
+    "dash.empty_title": "Aucun paiement évalué pour l'instant",
+    "dash.empty_body": "Les graphiques et le tableau d'activité apparaissent ici après la première évaluation de cette session.",
+    "rq.engine_grok": "Moteur de l'agent : Grok (xAI). Si Grok est indisponible, les règles intégrées décident et le dossier l'indique."
   },
   "scam": {
     "self_name": "Français",

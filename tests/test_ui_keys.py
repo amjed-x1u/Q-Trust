@@ -35,7 +35,7 @@ DYNAMIC = (
                                   "long_password", "taken", "bad_role")]
     + [f"wf.{c}" for c in ("OPEN", "ESCALATED", "CONFIRMED_FRAUD", "LEGITIMATE", "AGENT_APPROVED", "AGENT_BLOCKED")]
     + [f"rq.{k}_{m}" for k in ("mode", "mode_help") for m in ("human", "agent")]
-    + [f"rq.engine_{e}" for e in ("rules", "claude")]
+    + [f"rq.engine_{e}" for e in ("rules", "claude", "grok")]
     + [f"hc.scenario_{c}" for c in "AB"]
     + [f"hc.desc_{c}" for c in "AB"]
     + [f"cat.{c}" for c in ("bakery", "cafe", "clothes", "electronics", "fuel", "grocery", "p2p", "pharmacy",

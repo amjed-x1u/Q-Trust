@@ -93,12 +93,14 @@ def theme_css():
         box-shadow: 0 0 0 3px {t['glow_soft']}, 0 0 22px rgba(220,38,38,0.55);
     }}
     .stButton > button:disabled, .stFormSubmitButton > button:disabled {{ opacity: 0.45; }}
-    /* Narrow panes: columns wrap into rows of two so metric values stay readable */
-    @media (max-width: 1280px) {{
+    /* Narrow content: columns wrap into rows of two so metric values stay readable. Measured on the page's own
+       width (a container query), so a wide screen with the sidebar open keeps its four columns. */
+    [data-testid="stMainBlockContainer"] {{ container-type: inline-size; }}
+    @container (max-width: 760px) {{
         [data-testid="stHorizontalBlock"] {{ flex-wrap: wrap; }}
         [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{ min-width: 46% !important; flex: 1 1 46% !important; }}
     }}
-    @media (max-width: 768px) {{
+    @container (max-width: 520px) {{
         [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {{ min-width: 100% !important; flex: 1 1 100% !important; }}
     }}
     .q-hero .q-kicker {{ color: {t['text2']}; font-size: 0.95rem; }}
@@ -136,6 +138,12 @@ def admin_css():
     halo_hover = "0 14px 30px -12px rgba(220,38,38,0.60), 0 1px 0 rgba(255,255,255,0.9) inset"
     focus = f"0 0 0 3px {t['glow_soft']}, 0 0 14px rgba(220,38,38,0.35)"
     return f"""<style>
+    /* Dashboard: the welcome panel and the three "needs attention" tiles */
+    .q-dash-hero {{ background: {glass}; border: 1px solid {t['border']}; border-top: 4px solid {t['accent']};
+        border-radius: 22px; padding: 22px 26px 18px; box-shadow: {halo}; margin-bottom: 0.5rem; }}
+    div[class*="st-key-dash_glance_"] h3 {{ padding: 0; margin: 0.1rem 0 0; font-size: 2rem; }}
+    div[class*="st-key-dash_glance_"] {{ border-radius: 18px; }}
+    div.st-key-dash_empty {{ border-style: dashed; text-align: start; }}
     /* Cards and metrics: glass panels with a red halo underneath */
     [data-testid="stMetric"],
     div[data-testid="stVerticalBlockBorderWrapper"]:has(> div > div > [data-testid="stVerticalBlock"]) {{

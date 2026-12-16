@@ -1,11 +1,14 @@
 """Decision agent: decides APPROVE, REVIEW or BLOCK for a case in the analyst queue.
 
-Two engines, same guardrails:
+Three engines, same guardrails:
   rules   Deterministic and offline (default). Reads the model score, where it sits between the two
           thresholds, and the QR and account facts of the payment.
   claude  Claude (claude-opus-5-5) reads the same facts and returns a decision with reasons, as validated
           JSON. Enabled with QTRUST_AGENT_ENGINE=claude and Anthropic credentials (`ant auth login` or
           ANTHROPIC_API_KEY). Any error or refusal falls back to the rules engine, and the case says so.
+  grok    Grok (xAI, model QTRUST_GROK_MODEL, default grok-4.7) reads the same facts and returns the same JSON.
+          Enabled with QTRUST_AGENT_ENGINE=grok and the key in the XAI_API_KEY environment variable. The key is
+          never written to a file or shown. Any error falls back to the rules engine, and the case says so.
 
 Guardrails applied after either engine (they can only make the decision stricter):
   * A signed QR whose signature does not verify is always BLOCK (possible tampering).
@@ -15,7 +18,7 @@ Who is in control is decided by the caller (see qtrust.workflow.record_agent_dec
   human  The agent only recommends. An analyst decides.
   agent  The agent's APPROVE or BLOCK is applied at once. An analyst can still override it.
 
-Privacy: Claude receives only payment facts (amount, category, scores, QR and account flags). No payer or
+Privacy: Claude or Grok receives only payment facts (amount, category, scores, QR and account flags). No payer or
 receiver identifiers, no case reference.
 SYNTHETIC prototype: decisions are not a finding of fraud. Only an analyst confirms fraud.
 """
@@ -26,14 +29,24 @@ import os
 DECISIONS = ("APPROVE", "REVIEW", "BLOCK")
 _RANK = {"APPROVE": 0, "REVIEW": 1, "BLOCK": 2}
 CLAUDE_MODEL = "claude-opus-5-5"
+GROK_URL = "https://api.x.ai/v1/chat/completions"
+GROK_MODEL_ENV = "QTRUST_GROK_MODEL"
+GROK_DEFAULT_MODEL = "grok-4.7"
+GROK_KEY_ENV = "XAI_API_KEY"
+ENGINES = ("rules", "claude", "grok")
 NEW_DEVICE_DAYS = 7
 NEW_ACCOUNT_DAYS = 30
 HIGH_SHARE_OF_BALANCE = 0.8
 
 
 def engine_name():
-    """'claude' when QTRUST_AGENT_ENGINE=claude, else 'rules'."""
-    return "claude" if os.environ.get("QTRUST_AGENT_ENGINE", "").strip().lower() == "claude" else "rules"
+    """'claude' or 'grok' when QTRUST_AGENT_ENGINE names one, else 'rules'."""
+    name = os.environ.get("QTRUST_AGENT_ENGINE", "").strip().lower()
+    return name if name in ENGINES else "rules"
+
+
+def grok_model():
+    return os.environ.get(GROK_MODEL_ENV, "").strip() or GROK_DEFAULT_MODEL
 
 
 def _band_position(score, review_from, block_from):
@@ -171,10 +184,54 @@ def claude_decide(case, client=None):
     return decision, reasons[:4]
 
 
-def decide(case, engine=None, client=None):
+def _parse_decision(text, who):
+    data = json.loads(text)
+    decision = data.get("decision")
+    reasons = [str(r).strip() for r in data.get("reasons", []) if str(r).strip()]
+    if decision not in DECISIONS or not reasons:
+        raise ValueError(f"{who} returned an invalid decision.")
+    return decision, reasons[:4]
+
+
+def _http_post(url, headers, body, timeout=30):
+    """POST JSON with the standard library. Returns the decoded JSON reply; raises on an HTTP error."""
+    import urllib.request
+
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
+                                 headers={**headers, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310 - fixed https URL
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def grok_decide(case, post=None):
+    """Ask Grok (xAI) for a decision. Returns (decision, rationale). Raises on any failure.
+
+    The key comes only from the XAI_API_KEY environment variable. `post` replaces the HTTP call in tests."""
+    key = os.environ.get(GROK_KEY_ENV, "").strip()
+    if not key:
+        raise RuntimeError(f"{GROK_KEY_ENV} is not set.")
+    body = {
+        "model": grok_model(),
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT},
+            {"role": "user", "content": "Payment facts (JSON):\n" + json.dumps(case_facts(case), sort_keys=True)},
+        ],
+        "response_format": {"type": "json_schema",
+                            "json_schema": {"name": "decision", "schema": OUTPUT_SCHEMA, "strict": True}},
+        "max_tokens": 1500,
+    }
+    reply = (post or _http_post)(GROK_URL, {"Authorization": "Bearer " + key}, body)
+    choice = reply["choices"][0]
+    if choice.get("finish_reason") not in (None, "stop"):
+        raise RuntimeError(f"Grok stopped with {choice.get('finish_reason')}.")
+    return _parse_decision(choice["message"]["content"], "Grok")
+
+
+def decide(case, engine=None, client=None, post=None):
     """Run the agent on a case. Returns {decision, rationale, source}.
 
-    source is 'rules', 'claude', or 'rules (Claude unavailable: ...)' when Claude failed and the rules decided.
+    source is 'rules', 'claude', 'grok', or 'rules (Claude unavailable: ...)' / 'rules (Grok unavailable: ...)'
+    when that engine failed and the rules decided.
     """
     engine = engine or engine_name()
     source = "rules"
@@ -185,6 +242,13 @@ def decide(case, engine=None, client=None):
         except Exception as e:  # noqa: BLE001 - any failure falls back to the deterministic engine
             decision, rationale = rules_decide(case)
             source = f"rules (Claude unavailable: {type(e).__name__})"
+    elif engine == "grok":
+        try:
+            decision, rationale = grok_decide(case, post=post)
+            source = "grok"
+        except Exception as e:  # noqa: BLE001 - any failure falls back to the deterministic engine
+            decision, rationale = rules_decide(case)
+            source = f"rules (Grok unavailable: {type(e).__name__})"
     else:
         decision, rationale = rules_decide(case)
     decision, rationale = apply_guardrails(case, decision, rationale)
