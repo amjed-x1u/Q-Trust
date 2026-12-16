@@ -56,16 +56,17 @@ def test_admin_css_is_glass_with_red_glow():
 
 def test_glass_styles_load_in_both_views_and_customer_extras_only_for_customers():
     glass = 'button[data-baseweb="tab"][aria-selected="true"]'
-    card = "div.st-key-cust_pay_card"
+    customer_only = "/* Warning-sign chips (st.pills)"  # a marker of customer_css(), not of the shared soft style
     admin, user = _app_css("admin"), _app_css("user")
     assert glass in admin and glass in user
-    assert card in user and card not in admin
+    assert customer_only in user and customer_only not in admin
 
 
-def test_soft_neumorphic_style_loads_only_in_the_admin_view():
+def test_soft_neumorphic_style_loads_in_both_views_and_comes_last():
     marker = "#E3E8EF"
     admin, user = _app_css("admin"), _app_css("user")
-    assert marker in admin and marker not in user
+    assert marker in admin and marker in user
+    assert user.index("div.st-key-cust_pay_card") < user.rindex(marker)  # soft rules win over the customer glass
 
 
 def test_soft_css_has_raised_and_pressed_surfaces():

@@ -193,8 +193,8 @@ SOFT = {"ground": "#E3E8EF", "dark": "#C2CAD6", "light": "#FFFFFF", "text": "#1F
 def soft_css():
     """Admin view: soft neumorphic surfaces on one grey-blue ground (the "Neumorphism AI dashboard" design).
 
-    Loaded after admin_css() in the admin view only, so it overrides the glass look there; the customer view
-    keeps its white glass. Panels look raised (a dark shadow down-right, a white one up-left); fields, tracks
+    Loaded last in both views (after admin_css() and, for customers, customer_css()), so the bank admin and the
+    customer pages share one look. Panels look raised (a dark shadow down-right, a white one up-left); fields, tracks
     and the selected sidebar page look pressed in. Red stays the one accent, for what matters now.
     Colours pass contrast on the ground: text 13:1, muted text 6:1, red #B91C1C 5:1."""
     t, g = TOKENS, SOFT
@@ -243,6 +243,13 @@ def soft_css():
     [data-testid="stButtonGroup"] div:has(> button) {{ background: {g['ground']}; border-radius: 999px; box-shadow: {dn}; padding: 4px; gap: 4px; }}
     [data-testid="stButtonGroup"] button {{ background: transparent !important; border: 0 !important; border-radius: 999px !important; }}
     [data-testid="stButtonGroup"] button[aria-checked="true"] {{ background: {g['ground']} !important; box-shadow: {up_sm}; color: {t['accent2']} !important; }}
+    /* Customer: the payment card keeps a red line on top (money moves there); sign chips are soft pills */
+    [data-testid="stLayoutWrapper"] > div.st-key-cust_pay_card {{ border-top: 4px solid {t['accent2']} !important; }}
+    button[data-variant="pills"] {{ background: {g['ground']} !important; border: 0 !important; box-shadow: {up_sm} !important; }}
+    button[data-variant="pills"][aria-pressed="true"] {{ box-shadow: {dn} !important; color: {t['accent2']} !important; }}
+    [data-testid="stTextArea"] div:has(> textarea) {{ background: {g['ground']} !important; border: 0 !important; box-shadow: {dn}; border-radius: 16px; }}
+    [data-testid="stTextArea"] textarea {{ background: transparent !important; }}
+    [data-testid="stFileUploaderDropzone"] {{ background: {g['ground']} !important; border: 0 !important; box-shadow: {dn}; border-radius: 16px; }}
     /* Tables: a raised frame */
     [data-testid="stDataFrame"] {{ border-radius: 16px; box-shadow: {up}; }}
     </style>"""

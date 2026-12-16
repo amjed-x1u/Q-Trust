@@ -137,8 +137,8 @@ with st.sidebar:
             st.rerun()
 
 nav = st.navigation(user_pages if _view == "user" else admin_pages)
-# Glass panels in the customer view (with its payment card); soft neumorphic surfaces in the admin view.
-st.markdown(admin_css() + (customer_css() if _view == "user" else soft_css()), unsafe_allow_html=True)
+# Both views share the soft neumorphic surfaces; the customer view adds its payment card and sign chips first.
+st.markdown(admin_css() + (customer_css() if _view == "user" else "") + soft_css(), unsafe_allow_html=True)
 
 # Top bar: breadcrumb, system status from the real engine, and the language selector.
 try:
