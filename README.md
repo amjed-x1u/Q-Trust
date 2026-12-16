@@ -50,6 +50,8 @@ Built for the hackathon on top of that:
 | Shared warning list | Banks share keyed account tokens (HMAC with a consortium key), never names, amounts or account numbers. With payers and accounts spread over 3 synthetic banks, 67% of mule payments cross banks. Alone, banks hold 75% of mule payments; sharing per-token counts (payers, first-time payments, score total) holds 89% with 0.2% of legitimate payments touched. Sharing verdicts reaches the same 89% but touches 1.7%. A hit means hold and warn, never an automatic block. | **Shared warning list**, `qtrust/consortium.py` |
 | Merchant self-check | The shop scans or photographs the sticker on its counter and gets plain answers: readable, genuine, yours, pays you, shows your name, registration active, up to date. The verdict is ok, renew, or replace now, plus what to do. It can print a fresh signed sticker. It reuses the existing QR checks unchanged. | **Merchant: check my QR sticker**, `qtrust/merchant_check.py` |
 
+Business case, the open questions and the go/no-go gates for a pilot: `docs/BUSINESS_PLAN.md`.
+
 ## 3. How a payment is decided
 
 ```
